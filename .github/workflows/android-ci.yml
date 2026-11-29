@@ -35,7 +35,6 @@ jobs:
         run: gradle :core:test :editor:test :ai:test :build-pipeline:test --stacktrace
 
       - name: Run Android Robolectric Startup Tests (SDK 26, 28, 34)
-        id: robolectric
         run: |
           set +e
           gradle :android:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/robo.log
@@ -43,11 +42,10 @@ jobs:
           if [ "$RC" -ne 0 ]; then
             XML_DUMP=$(grep -h -A 35 "<failure" android/build/test-results/testDebugUnitTest/TEST-*.xml 2>/dev/null | head -n 90)
             MSG=$(printf "%s" "$XML_DUMP" | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
-            echo "::warning title=Robolectric Stack Trace::$MSG"
-          else
-            echo "::notice title=Robolectric Passed::EditorActivity & all 5 dialogs passed on SDK 26, 28, and 34."
+            echo "::error title=Robolectric Test Failure::$MSG"
+            exit "$RC"
           fi
-          echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Robolectric Passed::EditorActivity & all 5 dialogs passed on SDK 26 (Android 8), SDK 28 (Android 9), and SDK 34 (Android 14)."
 
       - name: Run Android Lint (NewApi / MinSdk 26 / Resources Audit)
         run: |
@@ -100,18 +98,22 @@ jobs:
     timeout-minutes: 8
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download SURA ENGINE Debug APK
         uses: actions/download-artifact@v4
         with:
           name: sura-engine-editor-debug-apk
           path: apk-artifact
 
-      - name: Enable KVM Acceleration
+      - name: Enable KVM Acceleration & Prepare Smoke Test Script
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
+          chmod +x scripts/ci_emulator_smoke_test.sh
 
       - name: Run Real x86_64 KVM Android 13 (API 33) Emulator Launch Test
         uses: reactivecircus/android-emulator-runner@v2
@@ -122,37 +124,4 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            bash -c '
-              set +e
-              APK_FILE=$(ls apk-artifact/*.apk | head -n 1)
-              echo "Installing $APK_FILE on real KVM Android emulator..."
-              INSTALL_OUT=$(adb install -r "$APK_FILE" 2>&1)
-              INSTALL_RC=$?
-              echo "$INSTALL_OUT"
-              if [ "$INSTALL_RC" -ne 0 ]; then
-                echo "::error title=ADB Install Failed::$INSTALL_OUT"
-                exit 1
-              fi
-              adb logcat -c
-              echo "Launching com.suraengine.android/.EditorActivity..."
-              START_OUT=$(adb shell am start -W -n com.suraengine.android/.EditorActivity 2>&1)
-              echo "$START_OUT"
-              sleep 10
-              PID=$(adb shell pidof com.suraengine.android 2>/dev/null | tr -d "\r\n")
-              CRASH_FILE=$(adb shell run-as com.suraengine.android cat files/last_crash.txt 2>/dev/null || true)
-              adb logcat -d > /tmp/full-logcat.txt
-              CRASHES=$(grep -E -A 40 "(FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|InflateException|ClassNotFoundException|GdxRuntimeException|SuraEngine|GdxViewportFragment)" /tmp/full-logcat.txt | head -n 100)
-              echo "=== PID AFTER 10s: $PID ==="
-              echo "=== last_crash.txt ==="
-              echo "$CRASH_FILE"
-              echo "=== logcat crashes ==="
-              echo "$CRASHES"
-              if [ -z "$PID" ] || [ -n "$CRASH_FILE" ] || echo "$CRASHES" | grep -qE "(FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|InflateException|ClassNotFoundException|GdxRuntimeException)"; then
-                RAW=$(printf "START: %s\nCRASH_FILE:\n%s\nLOGCAT:\n%s" "$START_OUT" "$CRASH_FILE" "$CRASHES" | head -n 80)
-                MSG=$(printf "%s" "$RAW" | sed "s/%/%25/g; s/\r/%0D/g" | awk "{printf \"%s%%0A\", \$0}")
-                echo "::error title=Emulator Runtime Crash (PID=$PID)::$MSG"
-                exit 1
-              fi
-              echo "::notice title=Real Android Emulator Runtime Verified::SURA ENGINE launched and stayed alive on Android 13 KVM emulator (PID=$PID) with 0 crashes."
-            '
+          script: ./scripts/ci_emulator_smoke_test.sh

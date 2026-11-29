@@ -63,11 +63,11 @@ class SuraGdxApplication(
     private val inputSnapshot = InputSnapshot()
     private val engineClock = EngineClock()
 
-    private val camera2D = OrthographicCamera()
-    private val camera3D = PerspectiveCamera(60f, 1280f, 720f).apply {
-        near = 0.1f
-        far = 400f
-    }
+    private lateinit var camera2D: OrthographicCamera
+    private lateinit var camera3D: PerspectiveCamera
+
+    @Volatile
+    private var created: Boolean = false
 
     private var activeGizmoAxis: GizmoAxis = GizmoAxis.NONE
     private var draggingObjectId: String? = null
@@ -86,6 +86,11 @@ class SuraGdxApplication(
     private var unsubscribeEvents: (() -> Unit)? = null
 
     override fun create() {
+        camera2D = OrthographicCamera()
+        camera3D = PerspectiveCamera(60f, 1280f, 720f).apply {
+            near = 0.1f
+            far = 400f
+        }
         assetCache = GdxAssetCache()
         assetCache.setProjectRoot(workspace.activeProject?.rootDir)
         audioEngine = GdxAudioEngine(assetCache)
@@ -96,18 +101,21 @@ class SuraGdxApplication(
         ecsBridge = AshleyEcsBridge(workspace.console)
         transitionShapes = ShapeRenderer()
 
+        created = true
         configureInput()
         resize(Gdx.graphics.width.coerceAtLeast(1), Gdx.graphics.height.coerceAtLeast(1))
 
         unsubscribeEvents = workspace.eventBus.subscribe { event ->
             when (event) {
                 is EngineEvent.ProjectOpened -> {
-                    Gdx.app.postRunnable {
-                        assetCache.setProjectRoot(workspace.activeProject?.rootDir)
+                    Gdx.app?.postRunnable {
+                        if (created) assetCache.setProjectRoot(workspace.activeProject?.rootDir)
                     }
                 }
                 is EngineEvent.ModeChanged -> {
-                    Gdx.app.postRunnable { handleModeTransition(event.previous, event.current) }
+                    Gdx.app?.postRunnable {
+                        if (created) handleModeTransition(event.previous, event.current)
+                    }
                 }
                 else -> Unit
             }
@@ -159,6 +167,7 @@ class SuraGdxApplication(
     }
 
     override fun resize(width: Int, height: Int) {
+        if (!created) return
         val safeW = width.coerceAtLeast(1)
         val safeH = height.coerceAtLeast(1)
         val aspect = safeW.toFloat() / safeH.toFloat()
@@ -174,6 +183,7 @@ class SuraGdxApplication(
     }
 
     override fun render() {
+        if (!created) return
         val rawDelta = Gdx.graphics.deltaTime.coerceIn(0f, 0.1f)
         val scene = workspace.activeScene
         val mode = workspace.engineMode
@@ -331,7 +341,9 @@ class SuraGdxApplication(
      * Converts Android view drop coordinates into a 2D/3D world spawn point and instantiates the asset.
      */
     fun handleAssetDrop(relativePath: String, screenX: Float, screenY: Float) {
-        Gdx.app.postRunnable {
+        if (!created) return
+        Gdx.app?.postRunnable {
+            if (!created) return@postRunnable
             val worldPos = if (workspace.dimensionMode == DimensionMode.MODE_2D) {
                 val u = camera2D.unproject(Vector3(screenX, screenY, 0f))
                 Vec3(u.x, u.y, 0f)
@@ -604,6 +616,7 @@ class SuraGdxApplication(
     }
 
     override fun pause() {
+        if (!created) return
         if (workspace.engineMode == EngineMode.PLAY) {
             audioEngine.pauseAll()
         }
@@ -611,6 +624,7 @@ class SuraGdxApplication(
     }
 
     override fun resume() {
+        if (!created) return
         if (workspace.engineMode == EngineMode.PLAY) {
             audioEngine.resumeAll()
         }
@@ -618,6 +632,9 @@ class SuraGdxApplication(
 
     override fun dispose() {
         unsubscribeEvents?.invoke()
+        unsubscribeEvents = null
+        if (!created) return
+        created = false
         ecsBridge.clear()
         physics2D.dispose()
         audioEngine.dispose()
