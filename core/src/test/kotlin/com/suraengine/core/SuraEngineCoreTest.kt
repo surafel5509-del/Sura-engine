@@ -465,7 +465,8 @@ class SuraEngineCoreTest {
         val objText = sculpted.toObj()
         val reimported = com.suraengine.core.models.ProceduralMesh3D.fromObj(objText, "Reimported")
         assertEquals(sculpted.vertices.size, reimported.vertices.size)
-        assertEquals(sculpted.faces.size, reimported.faces.size)
+        // OBJ export fan-triangulates n-gons, so compare triangles rather than raw faces.
+        assertEquals(sculpted.triangleCount, reimported.triangleCount)
         val bounds = reimported.computeBounds()
         assertTrue(bounds.max.y >= bounds.min.y)
     }

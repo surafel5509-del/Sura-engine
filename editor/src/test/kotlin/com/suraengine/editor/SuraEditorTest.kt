@@ -15,7 +15,7 @@ import com.suraengine.editor.viewport.ViewportShadingMode
 import com.suraengine.editor.workspace.EditorWorkspace
 import com.suraengine.editor.workspace.InspectorTab
 import com.suraengine.editor.workspace.ObjectPreset
-import com.suraengine.editor.workspace.TransformSpace
+import com.suraengine.editor.viewport.TransformSpace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
