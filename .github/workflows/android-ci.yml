@@ -31,8 +31,32 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Run Unit Tests
-        run: gradle :core:test :editor:test :ai:test :build-pipeline:test --stacktrace
+      - name: Run Core, Editor, AI, Build-Pipeline & Android Robolectric (SDK 26/28/34) Tests
+        run: |
+          set +e
+          gradle :core:test :editor:test :ai:test :build-pipeline:test :android:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/tests.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            SUMMARY=$(grep -E "(FAILED|Exception|Error|Caused by:|at com\.suraengine|at android\.|at androidx\.|at com\.badlogic)" /tmp/tests.log | head -n 80 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Unit / Robolectric Test Failure::$SUMMARY"
+            exit "$EXIT_CODE"
+          fi
+          echo "::notice title=All Tests Passed::Core, Editor, AI, Build-Pipeline, and Android Robolectric (API 26, 28, 34) tests passed."
+
+      - name: Run Android Lint (NewApi / MinSdk 26 / Resources Audit)
+        run: |
+          set +e
+          gradle :android:lintDebug --no-daemon 2>&1 | tee /tmp/lint.log
+          LINT_TXT="android/build/reports/lint-results-debug.txt"
+          if [ -f "$LINT_TXT" ]; then
+            CRITICAL=$(grep -E -A 3 "(Error:|NewApi|InvalidPackage|Instantiatable|MissingClass|Inflate)" "$LINT_TXT" | head -n 80)
+            if [ -n "$CRITICAL" ]; then
+              MSG=$(printf "%s" "$CRITICAL" | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+              echo "::warning title=Android Lint Findings::$MSG"
+            else
+              echo "::notice title=Android Lint Clean::No NewApi or critical lint errors found."
+            fi
+          fi
 
       - name: Compile libGDX Runtime Module
         run: gradle :runtime-gdx:compileKotlin --stacktrace
@@ -66,8 +90,8 @@ jobs:
 
   emulator-smoke-test:
     needs: build-and-test
-    runs-on: macos-15
-    timeout-minutes: 12
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
 
     steps:
       - name: Download SURA ENGINE Debug APK
@@ -76,20 +100,27 @@ jobs:
           name: sura-engine-editor-debug-apk
           path: apk-artifact
 
-      - name: Run Real ARM64 Android Emulator Launch & Runtime Test
+      - name: Enable KVM Acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+
+      - name: Run Real x86_64 KVM Android 13 (API 33) Emulator Launch Test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          arch: arm64-v8a
+          api-level: 33
+          arch: x86_64
           target: google_apis
-          profile: pixel
+          profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             bash -c '
               set +e
               APK_FILE=$(ls apk-artifact/*.apk | head -n 1)
-              echo "Installing $APK_FILE on real ARM64 Android emulator..."
+              echo "Installing $APK_FILE on real KVM Android emulator..."
               INSTALL_OUT=$(adb install -r "$APK_FILE" 2>&1)
               INSTALL_RC=$?
               echo "$INSTALL_OUT"
@@ -117,5 +148,5 @@ jobs:
                 echo "::error title=Emulator Runtime Crash (PID=$PID)::$MSG"
                 exit 1
               fi
-              echo "::notice title=ARM64 Emulator Runtime Verified::SURA ENGINE launched and stayed alive on ARM64 Android (PID=$PID) with 0 crashes."
+              echo "::notice title=Real Android Emulator Runtime Verified::SURA ENGINE launched and stayed alive on Android 13 KVM emulator (PID=$PID) with 0 crashes."
             '

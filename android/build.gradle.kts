@@ -41,6 +41,18 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
+
+    lint {
+        abortOnError = false
+        checkDependencies = true
+    }
+
     packaging {
         resources {
             excludes += listOf(
@@ -96,6 +108,7 @@ dependencies {
     implementation(libs.androidx.documentfile)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
 
 tasks.register("copyAndroidNatives") {
