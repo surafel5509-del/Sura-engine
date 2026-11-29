@@ -3,16 +3,14 @@ package com.suraengine.runtime.gdx.assets
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.files.FileHandle
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
-import com.badlogic.gdx.graphics.Mesh
-import com.badlogic.gdx.graphics.VertexAttribute
 import com.badlogic.gdx.graphics.VertexAttributes
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
 import com.badlogic.gdx.graphics.g3d.Material
-import com.badlogic.gdx.graphics.g3d.MeshPart
 import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader
@@ -198,39 +196,28 @@ class GdxAssetCache : Disposable {
     }
 
     /**
-     * libGDX's `ModelBuilder` has no torus primitive, so build one directly from the engine's
-     * procedural mesh (positions + per-face normals + spherical UVs) as a single MeshPart.
+     * libGDX's `ModelBuilder` has no torus primitive, so emit one from the engine's procedural
+     * mesh (positions, per-face normals, spherical UVs) through a MeshPartBuilder.
      */
     private fun buildProceduralModel(mesh3d: ProceduralMesh3D, material: Material): Model {
-        val triangles = mesh3d.computeTriangles()
-        val vertexCount = triangles.size * 3
-        val floats = FloatArray(vertexCount * 8)
-        val indices = ShortArray(vertexCount)
-        var o = 0
-        for (tri in triangles) {
+        val attrs = (VertexAttributes.Usage.Position or
+            VertexAttributes.Usage.Normal or
+            VertexAttributes.Usage.TextureCoordinates).toLong()
+        val builder = ModelBuilder()
+        builder.begin()
+        val part = builder.part("procedural", GL20.GL_TRIANGLES, attrs, material)
+        val twoPi = (2.0 * Math.PI).toFloat()
+        for (tri in mesh3d.computeTriangles()) {
             for (v in listOf(tri.a, tri.b, tri.c)) {
-                floats[o++] = v.x
-                floats[o++] = v.y
-                floats[o++] = v.z
-                floats[o++] = tri.normal.x
-                floats[o++] = tri.normal.y
-                floats[o++] = tri.normal.z
-                floats[o++] = (kotlin.math.atan2(v.z, v.x) / (2f * Math.PI.toFloat())) + 0.5f
-                floats[o++] = v.y + 0.5f
+                part.vertex(
+                    v.x, v.y, v.z,
+                    tri.normal.x, tri.normal.y, tri.normal.z,
+                    (kotlin.math.atan2(v.z, v.x) / twoPi) + 0.5f,
+                    v.y + 0.5f,
+                )
             }
         }
-        for (i in indices.indices) indices[i] = i.toShort()
-        val mesh = Mesh(
-            true,
-            vertexCount,
-            vertexCount,
-            VertexAttribute(VertexAttributes.Usage.Position, 3, "a_position"),
-            VertexAttribute(VertexAttributes.Usage.Normal, 3, "a_normal"),
-            VertexAttribute(VertexAttributes.Usage.TextureCoordinates, 2, "a_texCoord0"),
-        )
-        mesh.setVertices(floats)
-        mesh.setIndices(indices)
-        return Model(MeshPart(mesh, 0, vertexCount), material)
+        return builder.end()
     }
 
     fun getPrimitiveModel(type: PrimitiveMeshType): Model {
