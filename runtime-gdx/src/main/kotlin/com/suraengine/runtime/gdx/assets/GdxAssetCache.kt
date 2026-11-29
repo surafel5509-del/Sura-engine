@@ -20,6 +20,7 @@ import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.UBJsonReader
 import com.suraengine.core.components.PrimitiveMeshType
+import com.suraengine.core.assets.TextureImportSettings
 import com.suraengine.core.models.ProceduralMesh3D
 import com.suraengine.core.components.TextureFilterMode
 import com.suraengine.core.components.TextureWrapMode
@@ -37,6 +38,7 @@ class GdxAssetCache : Disposable {
         val hasMipMaps: Boolean,
         var lastFilter: TextureFilterMode,
         var lastWrap: TextureWrapMode,
+        var settingsKey: String = "legacy",
     )
 
     private val textures = LinkedHashMap<String, CachedTexture>()
@@ -122,12 +124,22 @@ class GdxAssetCache : Disposable {
         return if (normalized.startsWith(root)) normalized else null
     }
 
+    /**
+     * Optional per-project import-settings resolver installed by the runtime. When present every
+     * texture load (2D sprites, 3D materials, thumbnails) automatically honours the asset's
+     * import settings.
+     */
+    var importSettingsProvider: ((String) -> TextureImportSettings?)? = null
+
     fun getTexture(
         relativePath: String,
         filterMode: TextureFilterMode = TextureFilterMode.NEAREST,
         wrapMode: TextureWrapMode = TextureWrapMode.CLAMP,
     ): Texture? {
         if (relativePath.isBlank()) return null
+        importSettingsProvider?.invoke(relativePath)?.let { imported ->
+            return getTextureWithSettings(relativePath, imported)
+        }
         val existing = textures[relativePath]
         if (existing != null) {
             if (existing.lastFilter != filterMode || existing.lastWrap != wrapMode) {
@@ -145,6 +157,60 @@ class GdxAssetCache : Disposable {
             textures[relativePath] = CachedTexture(tex, useMipMaps, filterMode, wrapMode)
             tex
         }.getOrNull()
+    }
+
+    /**
+     * SURA STUDIO v4.0 import pipeline: loads a PNG honouring [settings] (filter, wrap, mipmaps and
+     * maximum size). Oversized textures are downsampled once on the CPU and then cached, which keeps
+     * VRAM flat on mobile GPUs.
+     */
+    fun getTextureWithSettings(relativePath: String, settings: TextureImportSettings): Texture? {
+        if (relativePath.isBlank()) return null
+        val desiredKey = settings.cacheKey()
+        val existing = textures[relativePath]
+        if (existing != null && existing.settingsKey == desiredKey) {
+            if (existing.lastFilter != settings.filterMode || existing.lastWrap != settings.wrapMode) {
+                applyTextureParams(existing.texture, existing.hasMipMaps, settings.filterMode, settings.wrapMode)
+                existing.lastFilter = settings.filterMode
+                existing.lastWrap = settings.wrapMode
+            }
+            return existing.texture
+        }
+        val handle = resolveFileHandle(relativePath) ?: return null
+        val loaded = runCatching {
+            val pixmap = Pixmap(handle)
+            val scaled = downsampleIfNeeded(pixmap, settings.maxSize)
+            val useMipMaps = settings.generateMipMaps
+            val tex = try {
+                Texture(scaled, useMipMaps)
+            } finally {
+                scaled.dispose()
+            }
+            applyTextureParams(tex, useMipMaps, settings.filterMode, settings.wrapMode)
+            CachedTexture(tex, useMipMaps, settings.filterMode, settings.wrapMode, desiredKey)
+        }.getOrNull() ?: return null
+
+        textures.remove(relativePath)?.let { runCatching { it.texture.dispose() } }
+        textures[relativePath] = loaded
+        return loaded.texture
+    }
+
+    /** Shrinks a pixmap in place (bilinear) when either dimension exceeds [maxSize]. */
+    private fun downsampleIfNeeded(pixmap: Pixmap, maxSize: Int): Pixmap {
+        val limit = maxSize.coerceIn(64, 4096)
+        if (pixmap.width <= limit && pixmap.height <= limit) return pixmap
+        val scale = limit.toFloat() / maxOf(pixmap.width, pixmap.height)
+        val w = (pixmap.width * scale).toInt().coerceAtLeast(1)
+        val h = (pixmap.height * scale).toInt().coerceAtLeast(1)
+        val out = Pixmap(w, h, Pixmap.Format.RGBA8888)
+        out.setFilter(Pixmap.Filter.BiLinear)
+        out.drawPixmap(
+            pixmap,
+            0, 0, pixmap.width, pixmap.height,
+            0, 0, w, h,
+        )
+        pixmap.dispose()
+        return out
     }
 
     private fun applyTextureParams(

@@ -29,7 +29,7 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:paddingEnd="10dp"
-            android:text="SURA ENGINE"
+            android:text="SURA STUDIO"
             android:textColor="@color/sura_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold" />
@@ -524,6 +524,9 @@
                         android:orientation="horizontal">
 
                         <TextView android:id="@+id/btnTimelinePlay" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="▶" />
+                        <TextView android:id="@+id/btnTimelineNew" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="New" />
+                        <TextView android:id="@+id/btnTimelineKey3D" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="Key 3D" />
+                        <TextView android:id="@+id/btnTimelineDuration" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="2.0s" />
                         <TextView android:id="@+id/btnTimelineAddKey" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="+ Key" />
                         <TextView android:id="@+id/btnTimelineDelKey" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="- Key" />
                         <TextView android:id="@+id/btnTimelineTrack" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="Track: POS_X" />
@@ -685,7 +688,7 @@
             android:id="@+id/txtStatusRight"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SURA ENGINE v2.0.0 · Build for Android"
+            android:text="SURA STUDIO v2.0.0 · Build for Android"
             android:textColor="@color/sura_text_secondary"
             android:textSize="10sp" />
     </LinearLayout>

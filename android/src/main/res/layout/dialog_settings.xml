@@ -16,7 +16,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="SURA ENGINE SETTINGS"
+            android:text="SURA STUDIO SETTINGS"
             android:textColor="@color/sura_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -57,7 +57,7 @@
             <EditText android:id="@+id/edtSetBuildServerToken" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="Remote Build Auth Token (Keystore-encrypted)" android:inputType="textPassword" />
 
             <!-- About -->
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="ABOUT SURA ENGINE" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="ABOUT SURA STUDIO" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
             <TextView
                 android:id="@+id/txtAboutEngine"
                 android:layout_width="match_parent"
@@ -65,7 +65,7 @@
                 android:layout_marginTop="4dp"
                 android:background="@drawable/bg_secondary_panel"
                 android:padding="6dp"
-                android:text="SURA ENGINE v1.0.0 — Android-First Kotlin + libGDX 1.13.1 Game Development Environment\nModules: Box2D 2D Physics, G3D 3D Rendering, FreeType Fonts, Ashley ECS, gdx-controllers, Sandboxed Java Scripting, Verified Gradle/Remote Android Export Pipeline."
+                android:text="SURA STUDIO v1.0.0 — Android-First Kotlin + libGDX 1.13.1 Game Development Environment\nModules: Box2D 2D Physics, G3D 3D Rendering, FreeType Fonts, Ashley ECS, gdx-controllers, Sandboxed Java Scripting, Verified Gradle/Remote Android Export Pipeline."
                 android:textColor="@color/sura_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>

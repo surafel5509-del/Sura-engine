@@ -13,7 +13,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * SURA ENGINE v3.0 pixel / texture painter surface.
+ * SURA STUDIO v3.0 pixel / texture painter surface.
  *
  * Renders a [Bitmap] with nearest-neighbour integer scaling, a transparency checkerboard and
  * (when zoomed in) a crisp pixel grid. Supports pencil, eraser, bucket fill and eyedropper with

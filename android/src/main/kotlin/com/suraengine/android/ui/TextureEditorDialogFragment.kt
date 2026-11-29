@@ -26,7 +26,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 
 /**
- * SURA ENGINE v3.0 texture painter for both 2D sprites and 3D material maps.
+ * SURA STUDIO v3.0 texture painter for both 2D sprites and 3D material maps.
  *
  * Loads any PNG from the project (or creates a fresh canvas), paints with pencil / eraser /
  * bucket fill / eyedropper, then writes the result back and hot-reloads it in the GL viewport.

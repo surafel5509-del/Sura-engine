@@ -112,6 +112,8 @@ class SuraGdxApplication(
     private var scriptCameraPos = Vector3(0f, 4f, 12f)
     private var scriptHudText: String? = null
     private var scriptHudTextAge = 0f
+    private var importSettingsRoot: java.nio.file.Path? = null
+    private var importSettingsStore: TextureImportSettingsStore? = null
 
     override fun create() {
         camera2D = OrthographicCamera()
@@ -123,6 +125,7 @@ class SuraGdxApplication(
         assetCache.setProjectRoot(workspace.activeProject?.rootDir)
         audioEngine = GdxAudioEngine(assetCache)
         renderer2D = SceneRenderer2D(assetCache)
+        assetCache.importSettingsProvider = { path -> currentImportSettings(path) }
         renderer3D = SceneRenderer3D(assetCache)
         hudOverlay = Scene2DHudOverlay(assetCache, inputSnapshot)
         physics2D = Box2DPhysicsWorld()
@@ -307,6 +310,9 @@ class SuraGdxApplication(
                 debugBounds = workspace.settings.graphics.debugPhysicsOverlay,
                 deltaSeconds = dt,
                 shadingMode = workspace.viewportShading,
+                frustumCulling = workspace.settings.graphics.frustumCulling,
+                drawDistance = workspace.settings.graphics.drawDistance,
+                shadowDistance = workspace.settings.graphics.shadowDistance,
             )
             renderer3D.lastDrawCalls
         }
@@ -334,6 +340,7 @@ class SuraGdxApplication(
             physicsBodies2D = physics2D.getBodyCount(),
             physicsBodies3D = physics3D.bodyCount,
             activeLights = renderer3D.activeLightCount,
+            culledObjects = renderer3D.culledInstanceCount,
             usedMemoryMb = usedMb,
             loadedTextures = assetCache.getLoadedTextureCount(),
             textureMemoryKb = assetCache.getEstimatedTextureMemoryKb(),
@@ -492,10 +499,30 @@ class SuraGdxApplication(
     }
 
     /** Hot-reloads an edited 3D model (.obj) in the live viewport after the Model Editor saves. */
+    /** Resolves the project's per-asset import settings, rebuilding the store when the project changes. */
+    private fun currentImportSettings(path: String): TextureImportSettings? {
+        val root = workspace.activeProject?.rootDir ?: return null
+        if (importSettingsStore == null || importSettingsRoot != root) {
+            importSettingsRoot = root
+            importSettingsStore = TextureImportSettingsStore(root)
+        }
+        return importSettingsStore?.get(path)
+    }
+
+    /** Called after the import-settings dialog saves so every texture reloads with new options. */
+    fun reloadTextureImportSettings() {
+        importSettingsRoot = null
+        importSettingsStore = null
+        invalidateTextureCache(null)
+    }
+
     fun invalidateModelCache(relativePath: String) {
         if (!created) return
         Gdx.app?.postRunnable {
-            if (created) renderer3D.invalidateModel(relativePath)
+            if (created) {
+                renderer3D.invalidateModel(relativePath)
+                renderer3D.clearBoundsCache()
+            }
         }
     }
 

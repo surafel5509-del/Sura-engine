@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.badlogic.gdx.backends.android.AndroidFragmentApplication
 import com.suraengine.android.storage.SafAssetImporter
 import com.suraengine.android.ui.*
+import com.suraengine.core.animation.AnimationAuthoring
 import com.suraengine.core.animation.TrackTargetProperty
 import com.suraengine.core.assets.AssetCategory
 import com.suraengine.core.assets.AssetMetadata
@@ -65,6 +66,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     private lateinit var txtStatusLeft: TextView
     private lateinit var txtStatusRight: TextView
     private lateinit var timelineView: TimelineView
+    private lateinit var btnTimelineDuration: TextView
     private lateinit var profilerGraph: ProfilerGraphView
 
     private lateinit var hierarchyAdapter: HierarchyAdapter
@@ -369,7 +371,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.menuHelp).setOnClickListener { v ->
             PopupMenu(this, v).apply {
                 menu.add(0, 1, 0, "Touch & Gizmo Controls Guide")
-                menu.add(0, 2, 1, "About SURA ENGINE v${EngineSettings.ENGINE_VERSION}")
+                menu.add(0, 2, 1, "About SURA STUDIO v${EngineSettings.ENGINE_VERSION}")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> AlertDialog.Builder(this@EditorActivity)
@@ -870,7 +872,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         timelineView.clip = workspace.timeline.activeClip
         timelineView.onSeek = { t ->
             workspace.timeline.seekTo(t, workspace.primarySelectedObject)
-            txtTimelineStatus.text = String.format("%.2fs / %.2fs", t, workspace.timeline.activeClip.durationSeconds)
+            refreshTimelineStatus()
         }
         findViewById<View>(R.id.btnTimelinePlay).setOnClickListener {
             workspace.timeline.togglePlay()
@@ -886,6 +888,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             workspace.timeline.deleteKeyframeAtPlayhead()
             timelineView.invalidate()
         }
+        btnTimelineDuration = findViewById(R.id.btnTimelineDuration)
         val btnTrack = findViewById<TextView>(R.id.btnTimelineTrack)
         btnTrack.setOnClickListener {
             val props = TrackTargetProperty.entries
@@ -896,6 +899,53 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                     btnTrack.text = "Track: ${props[which].name}"
                 }
                 .show()
+        }
+        findViewById<View>(R.id.btnTimelineNew).setOnClickListener {
+            val input = EditText(this).apply {
+                setText("NewAnimation")
+                setTextColor(android.graphics.Color.parseColor("#D6D6D6"))
+                setBackgroundResource(R.drawable.bg_input)
+                setPadding(12, 8, 12, 8)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("New 3D Animation Clip")
+                .setView(input)
+                .setPositiveButton("Create") { _, _ ->
+                    val name = input.text.toString().ifBlank { "NewAnimation" }
+                    workspace.timeline.newClip(name, 2f)
+                    timelineView.clip = workspace.timeline.activeClip
+                    timelineView.invalidate()
+                    btnTimelineDuration.text = "2.0s"
+                    refreshTimelineStatus()
+                    workspace.console.info(LogCategory.ANIMATION, "Created animation clip '$name' (2.00s @ 30fps).")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        findViewById<View>(R.id.btnTimelineKey3D).setOnClickListener {
+            val target = workspace.primarySelectedObject ?: run {
+                workspace.console.warn(LogCategory.ANIMATION, "Select a 3D object before keying a transform.")
+                return@setOnClickListener
+            }
+            AnimationAuthoring.captureTransform(
+                clip = workspace.timeline.activeClip,
+                timeSeconds = workspace.timeline.currentTimeSeconds,
+                gameObject = target,
+            )
+            timelineView.clip = workspace.timeline.activeClip
+            timelineView.invalidate()
+            refreshTimelineStatus()
+        }
+        btnTimelineDuration.setOnClickListener {
+            val options = listOf(1f, 2f, 3f, 5f, 10f)
+            val current = workspace.timeline.activeClip.durationSeconds
+            val next = options.firstOrNull { it > current } ?: options.first()
+            workspace.timeline.activeClip.durationSeconds = next
+            workspace.timeline.seekTo(workspace.timeline.currentTimeSeconds, workspace.primarySelectedObject)
+            btnTimelineDuration.text = String.format("%.1fs", next)
+            refreshTimelineStatus()
+            timelineView.clip = workspace.timeline.activeClip
+            timelineView.invalidate()
         }
         findViewById<View>(R.id.btnTimelineSave).setOnClickListener {
             val proj = workspace.activeProject ?: return@setOnClickListener
@@ -1001,7 +1051,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         }
         val selName = workspace.primarySelectedObject?.name?.let { " · Selected: $it" } ?: ""
         txtStatusLeft.text = "$modeLabel · ${workspace.activeScene.objects.size} Objects$selName"
-        txtStatusRight.text = "SURA ENGINE v${EngineSettings.ENGINE_VERSION} · Build for Android"
+        txtStatusRight.text = "SURA STUDIO v${EngineSettings.ENGINE_VERSION} · Build for Android"
 
         refreshToolbarHighlights()
         refreshViewportTabs()
@@ -1116,11 +1166,12 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         txtViewportFps.text = "${stats.fps} FPS · $dim · $viewLabel"
 
         txtDebugTelemetry.text = String.format(
-            "FPS: %d | %.1f ms | Objs: %d | Draws: %d\nTex: %d (%d KB) | Box2D: %d | Heap: %.1f MB",
+            "FPS: %d | %.1f ms | Objs: %d | Draws: %d | Culled: %d\nTex: %d (%d KB) | Box2D: %d | Heap: %.1f MB",
             stats.fps,
             stats.frameTimeMs,
             stats.entityCount,
             stats.drawCalls,
+            stats.culledObjects,
             stats.loadedTextures,
             stats.textureMemoryKb,
             stats.physicsBodies2D,
@@ -1129,12 +1180,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         profilerGraph.pushSample(stats.fps)
 
         if (workspace.timeline.isPlaying) {
-            timelineView.playheadSeconds = workspace.timeline.currentTimeSeconds
-            txtTimelineStatus.text = String.format(
-                "%.2fs / %.2fs",
-                workspace.timeline.currentTimeSeconds,
-                workspace.timeline.activeClip.durationSeconds,
-            )
+            refreshTimelineStatus()
         }
     }
 
@@ -1174,6 +1220,21 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             tv.setBackgroundResource(if (t == tab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
             tv.setTextColor(if (t == tab) Color.WHITE else Color.parseColor("#99A6BA"))
         }
+    }
+
+    /** Refreshes the Animator header readout: playhead, clip length and total keyframes. */
+    private fun refreshTimelineStatus() {
+        val timeline = workspace.timeline
+        val clip = timeline.activeClip
+        txtTimelineStatus.text = String.format(
+            "%s · %.2fs / %.2fs · %d keys",
+            clip.name,
+            timeline.currentTimeSeconds,
+            clip.durationSeconds,
+            AnimationAuthoring.keyframeCount(clip),
+        )
+        timelineView.playheadSeconds = timeline.currentTimeSeconds
+        timelineView.invalidate()
     }
 
     private fun togglePanel(panel: View, splitterId: Int) {
@@ -1243,11 +1304,13 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     }
 
     private fun showAssetContextMenu(anchor: View, asset: AssetMetadata) {
+        val isTexture = asset.category == AssetCategory.TEXTURES || asset.category == AssetCategory.SPRITES
         PopupMenu(this, anchor).apply {
             menu.add(0, 1, 0, "Open / Spawn into Scene")
             menu.add(0, 2, 1, "Rename...")
             menu.add(0, 3, 2, "Metadata Info")
             menu.add(0, 4, 3, "Delete")
+            if (isTexture) menu.add(0, 5, 4, "Import Settings…")
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> handleOpenAsset(asset)
@@ -1276,6 +1339,21 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                             )
                             .setPositiveButton("OK", null)
                             .show()
+                    }
+                    5 -> {
+                        TextureImportDialogFragment().apply {
+                            assetRelativePath = asset.relativePath
+                            projectRoot = workspace.activeProject?.rootDir
+                            onApplied = { path, settings ->
+                                viewportFragment?.gdxApp?.reloadTextureImportSettings()
+                                TextureThumbnailCache.clear()
+                                refreshAssetsUi()
+                                workspace.console.success(
+                                    LogCategory.ASSETS,
+                                    "Import settings for '$path' → ${settings.summary()}",
+                                )
+                            }
+                        }.show(supportFragmentManager, "texture_import")
                     }
                     4 -> {
                         AlertDialog.Builder(this@EditorActivity)

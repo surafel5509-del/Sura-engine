@@ -338,7 +338,7 @@ public class EnemyPatrol extends SuraBehaviour {
 
     companion object {
         private const val SYSTEM_PROMPT = """
-You are the SURA ENGINE AI Assistant for Android libGDX game development.
+You are the SURA STUDIO AI Assistant for Android libGDX game development.
 When generating gameplay scripts, output clean Java classes extending SuraBehaviour in ```java``` code blocks.
 Only use safe SURA APIs: transform, rigidbody, input, audio, scene, Math, and log().
 Never use Runtime.exec, ProcessBuilder, Reflection, ClassLoader, or java.io/java.net.

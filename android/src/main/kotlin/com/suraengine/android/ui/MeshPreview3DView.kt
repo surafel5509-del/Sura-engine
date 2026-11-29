@@ -17,7 +17,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * SURA ENGINE v3.0 on-device 3D mesh preview.
+ * SURA STUDIO v3.0 on-device 3D mesh preview.
  *
  * Software-rendered wireframe + flat-shaded solid preview of any [ProceduralMesh3D]:
  * drag to orbit, pinch (or double tap) to reset, and it reports live vertex/triangle counts.

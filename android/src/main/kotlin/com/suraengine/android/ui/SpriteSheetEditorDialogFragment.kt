@@ -23,7 +23,7 @@ import com.suraengine.core.components.SpriteRendererComponent
 import java.nio.file.Files
 
 /**
- * SURA ENGINE v3.0 2D Sprite & Sprite Sheet Editor.
+ * SURA STUDIO v3.0 2D Sprite & Sprite Sheet Editor.
  *
  * Slices any project PNG into a rows × columns animation grid, previews individual frames,
  * steps through them, and writes the chosen slicing + frame index back onto the selected

@@ -81,7 +81,7 @@ class SettingsDialogFragment : DialogFragment() {
             }
 
             app.saveSettings()
-            app.workspace.console.success(LogCategory.ENGINE, "Saved SURA ENGINE settings.")
+            app.workspace.console.success(LogCategory.ENGINE, "Saved SURA STUDIO settings.")
             app.workspace.notifyStateChanged()
             dismiss()
         }

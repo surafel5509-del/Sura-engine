@@ -383,7 +383,7 @@ class SuraEngineCoreTest {
     }
 
     // =====================================================================
-    // SURA ENGINE v3.0 — 3D physics, procedural meshes, flagship content
+    // SURA STUDIO v3.0 — 3D physics, procedural meshes, flagship content
     // =====================================================================
 
     @Test

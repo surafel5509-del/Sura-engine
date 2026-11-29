@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SURA ENGINE</string>
+    <string name="app_name">SURA STUDIO</string>
+    <string name="splash_product">SURA STUDIO</string>
+    <string name="splash_tagline">MOBILE GAME ENGINE · OPENGL ES 3.0</string>
+    <string name="splash_version">v4.0.0</string>
+    <string name="splash_loading">Preparing renderer…</string>
+    <string name="title_animation_editor">3D Animation</string>
+    <string name="title_texture_import">Texture Import Settings</string>
     <string name="menu_file">File</string>
     <string name="menu_edit">Edit</string>
     <string name="menu_view">View</string>

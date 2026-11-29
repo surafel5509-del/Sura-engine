@@ -25,7 +25,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 /**
- * SURA ENGINE v3.0 3D Model Editor.
+ * SURA STUDIO v3.0 3D Model Editor.
  *
  * Create or sculpt a mesh from the 14 procedural templates, run modeling operations
  * (subdivide / extrude / twist / bend / noise / mirror / taper), preview it in a software

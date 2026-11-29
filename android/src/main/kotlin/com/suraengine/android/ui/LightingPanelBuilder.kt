@@ -20,7 +20,7 @@ import com.suraengine.core.math.Vec3
 import com.suraengine.editor.workspace.EditorWorkspace
 
 /**
- * SURA ENGINE v3.0 Lighting workspace docked beside the Inspector & Settings tabs.
+ * SURA STUDIO v3.0 Lighting workspace docked beside the Inspector & Settings tabs.
  *
  * Exposes the full 3D environment: sky presets, gradient colors, sun azimuth/elevation,
  * ambient light, distance fog, shadow toggles, plus quick light creation.

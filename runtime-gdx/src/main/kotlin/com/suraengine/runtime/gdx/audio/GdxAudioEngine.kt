@@ -13,7 +13,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * SURA ENGINE v3.0 libGDX audio engine.
+ * SURA STUDIO v3.0 libGDX audio engine.
  *
  *  - Streaming Sound & Music playback with clean disposal
  *  - 3D positional voices with inverse-distance rolloff and stereo panning

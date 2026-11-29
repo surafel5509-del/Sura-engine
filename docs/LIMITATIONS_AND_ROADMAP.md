@@ -1,14 +1,14 @@
-# SURA ENGINE — Honest Limitations & Roadmap
+# SURA STUDIO — Honest Limitations & Roadmap
 
-SURA ENGINE is engineered to avoid fake abstractions or exaggerated claims. This document clearly identifies what is implemented and verified today, where libGDX's core architecture has natural boundaries, and what is planned next.
+SURA STUDIO is engineered to avoid fake abstractions or exaggerated claims. This document clearly identifies what is implemented and verified today, where libGDX's core architecture has natural boundaries, and what is planned next.
 
 ---
 
 ## 1. libGDX Framework Boundaries (Not Hidden)
 
-| Area | What SURA ENGINE Implements Today | libGDX Boundary / Honest Limitation |
+| Area | What SURA STUDIO Implements Today | libGDX Boundary / Honest Limitation |
 | :--- | :--- | :--- |
-| **Visual Editor** | Complete native Android Kotlin IDE (`EditorActivity`, Hierarchy, Asset Browser, Inspector, Script Editor, Timeline, Console, Touch Gizmos, Undo/Redo) wrapping `AndroidFragmentApplication`. | libGDX itself provides **no visual editor**; SURA ENGINE provides this layer natively in `:editor` and `:android`. |
+| **Visual Editor** | Complete native Android Kotlin IDE (`EditorActivity`, Hierarchy, Asset Browser, Inspector, Script Editor, Timeline, Console, Touch Gizmos, Undo/Redo) wrapping `AndroidFragmentApplication`. | libGDX itself provides **no visual editor**; SURA STUDIO provides this layer natively in `:editor` and `:android`. |
 | **3D Rendering (G3D)** | Perspective & orthographic cameras, 8 primitive meshes + OBJ / G3DJ / G3DB loading via `GdxAssetCache`, `ModelBatch` with PBR-*like* material attributes (diffuse/normal maps, metallic, roughness, specular, emissive, opacity, UV tiling & offset), `DirectionalShadowLight` shadow pass (GL3.0 detected at runtime, 70×70 coverage), 40-band procedural sky + sun disc (5 presets), linear distance fog, directional/point/spot lights, `AnimationController` playback, 6 viewport shading modes, 3D selection & gizmos. | libGDX `gdx` G3D remains **forward Blinn-Phong** with a single directional shadow cascade — **not** true PBR/IBL, screen-space or cascaded shadow maps, deferred lighting, SSAO, or native `.gltf`/`.glb` parsing. Physically-based BRDF, image-based lighting and glTF 2.0 require the optional third-party `gdx-gltf` extension; FBX models must be converted via `fbx-conv`. Shadows silently fall back to unshadowed rendering on GLES 2.0-only devices. |
 | **3D Physics** | v3.0 ships a real rigidbody world: `PhysicsWorld3D` with fixed 60 Hz substeps, gravity + gravity scale, per-body mass/drag/angular drag, axis freeze, Box/Sphere/Capsule/MeshBounds colliders, AABB broadphase + sphere/AABB narrowphase, friction & restitution impulses, trigger events, `isGrounded`, `raycast`, applied impulses/forces, plus `Rigidbody3DComponent` / `Collider3DComponent` authoring and inspector support. | It is a purpose-built arcade-grade solver, not a full dynamics engine: no convex hull/concave triangle-mesh colliders, ragdolls, joints/constraints, continuous collision detection for very fast bodies, or rotation-accurate contact manifolds. Those require libGDX's native **`gdx-bullet`** extension (omitted to keep APK size and native complexity minimal). |
 | **2D Lighting & Particles** | Real sprite batching, tilemaps, parallax layers, Box2D 2D physics + fixtures + debug wireframe renderer, additive 2D light pass (ambient mask, layered glow rings, core bloom), and 2D particle emitter system. | True dynamic 2D raycasted hard shadows require integrating `box2dlights` or a custom shadow-map FBO shader pass. |
@@ -42,3 +42,18 @@ Transparency about what was directly compiled and executed during development ve
 3. **Visual Tilemap Palette**: Interactive tile picker overlay inside the Android editor (sprite-sheet slicing already ships as the v3.0 Sprite Sheet Editor).
 4. **2D Shadow-Casting Lighting**: Optional `box2dlights` or FBO shadow pass integrated with `LightComponent`.
 5. **On-Device Profiler Graph**: Frame-time sparkline, GC allocation counter, and Box2D step timing overlay inside the Debug Info bottom tab.
+
+---
+
+## 4. v4.0 “Unity Mobile” Status
+
+| Capability | State |
+| :--- | :--- |
+| OpenGL ES 3.0 context + manifest feature | **Done** — `useGL30 = true`, `glEsVersion 0x00030000`, GLES 2.0 fallback context, `glesLevel` reported in the profiler. |
+| Frustum + distance culling, shadow-distance budget | **Done** — per-instance bounds test, culled-object counter, caster gate. |
+| Per-asset texture import settings | **Done** — `Assets/ImportSettings.json`, import dialog, hot reload, max-size downsample. |
+| Texture compression baking (ETC2/ASTC) | **Authored, baked at export** — the flag is stored and validated; on-device compression is not performed because libGDX uploads decoded RGBA and toolchains live outside the APK. |
+| 3D transform animation authoring | **Done** — create/key/scrub/save clips, full-pose `Key 3D`, runtime playback via animator ECS. |
+| Skinned mesh / bone animation | **Not yet** — clips animate `TransformComponent` channels (and sprite frames), not skeleton joints. Requires a glTF skinning extension or custom bone upload path. |
+| Curve editor (bezier tangents) | **Partial** — `LINEAR` / `STEP` / `EASE_IN_OUT` interpolation only; no tangent handles yet. |
+| Logo + splash | **Done** — vector emblem, `SplashActivity`, `Theme.SuraSplash`, staged reveal. |

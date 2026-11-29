@@ -1,4 +1,4 @@
-name: SURA ENGINE Android CI
+name: SURA STUDIO Android CI
 
 on:
   push:
@@ -106,7 +106,7 @@ jobs:
           echo "Native libs: $SO_LIST"
           echo "::notice title=APK Verified::Built $APK_FILE ($APK_SIZE) with native libs: $SO_LIST"
 
-      - name: Upload SURA ENGINE Editor Debug APK
+      - name: Upload SURA STUDIO Editor Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: sura-engine-editor-debug-apk
@@ -121,7 +121,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download SURA ENGINE Debug APK
+      - name: Download SURA STUDIO Debug APK
         uses: actions/download-artifact@v4
         with:
           name: sura-engine-editor-debug-apk

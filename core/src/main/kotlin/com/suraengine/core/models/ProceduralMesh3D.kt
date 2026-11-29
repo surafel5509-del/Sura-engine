@@ -51,7 +51,7 @@ enum class ModelTemplate3D(val displayName: String, val category: String) {
 }
 
 /**
- * Full procedural & editable 3D mesh representation powering SURA ENGINE v3.0's
+ * Full procedural & editable 3D mesh representation powering SURA STUDIO v3.0's
  * on-device 3D Model Editor, built-in 3D asset pack, and Wavefront .obj import/export.
  */
 class ProceduralMesh3D(
@@ -360,7 +360,7 @@ class ProceduralMesh3D(
     fun toObj(smoothNormals: Boolean = false): String {
         if (uvs.isEmpty()) generateBoxUVs()
         val sb = StringBuilder(4096)
-        sb.append("# SURA ENGINE v3.0 3D Model Export\n")
+        sb.append("# SURA STUDIO v3.0 3D Model Export\n")
         sb.append("o ").append(name.replace(Regex("[^A-Za-z0-9_\\-]"), "_")).append('\n')
         for (v in vertices) {
             sb.append(String.format(Locale.US, "v %.5f %.5f %.5f\n", v.x, v.y, v.z))

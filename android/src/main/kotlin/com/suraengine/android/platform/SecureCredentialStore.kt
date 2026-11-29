@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Encrypts sensitive user-configured secrets (AI API keys, Remote Build Server tokens)
  * using an Android Keystore AES-256-GCM hardware-backed key.
- * SURA ENGINE never hardcodes or commits any API key.
+ * SURA STUDIO never hardcodes or commits any API key.
  */
 class SecureCredentialStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -1,22 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- SURA ENGINE v2.0 Studio Dark Slate Palette (Godot / Unity Pro inspired) -->
-    <color name="sura_bg_main">#181C24</color>
-    <color name="sura_bg_chrome">#1E222B</color>
-    <color name="sura_bg_panel">#232833</color>
-    <color name="sura_bg_panel_secondary">#2B313F</color>
-    <color name="sura_bg_input">#1A1E26</color>
-    <color name="sura_border">#363E4F</color>
-    <color name="sura_border_subtle">#2D3443</color>
-    <color name="sura_text_primary">#E6ECF5</color>
-    <color name="sura_text_secondary">#99A6BA</color>
-    <color name="sura_accent">#2D7BE5</color>
-    <color name="sura_accent_dim">#224E8C</color>
-    <color name="sura_success">#3CCF65</color>
-    <color name="sura_warning">#E8B238</color>
-    <color name="sura_error">#EB4D4D</color>
-    <color name="sura_selection_row">#254A7C</color>
-    <color name="sura_axis_x">#EB4D4D</color>
-    <color name="sura_axis_y">#42C966</color>
-    <color name="sura_axis_z">#408CFF</color>
+    <!--
+      SURA STUDIO v4.0 — Unity-class dark palette.
+      Values follow the Unity 2021/6 Pro editor greys so the whole editor reads as one product.
+    -->
+    <color name="sura_bg_main">#2B2B2B</color>
+    <color name="sura_bg_chrome">#333333</color>
+    <color name="sura_bg_panel">#383838</color>
+    <color name="sura_bg_panel_secondary">#424242</color>
+    <color name="sura_bg_input">#1F1F1F</color>
+    <color name="sura_border">#1B1B1B</color>
+    <color name="sura_border_subtle">#303030</color>
+    <color name="sura_text_primary">#D6D6D6</color>
+    <color name="sura_text_secondary">#9E9E9E</color>
+    <color name="sura_accent">#2E7DF0</color>
+    <color name="sura_accent_dim">#1E5AAE</color>
+    <color name="sura_success">#4CAF50</color>
+    <color name="sura_warning">#E0A63C</color>
+    <color name="sura_error">#E5533D</color>
+    <color name="sura_selection_row">#2C5D87</color>
+    <color name="sura_axis_x">#E5533D</color>
+    <color name="sura_axis_y">#4CAF50</color>
+    <color name="sura_axis_z">#4A90E2</color>
+
+    <!-- Studio chrome extras (Unity-style header bars, tabs, play controls) -->
+    <color name="studio_header">#3C3C3C</color>
+    <color name="studio_header_dark">#2A2A2A</color>
+    <color name="studio_divider">#191919</color>
+    <color name="studio_row_hover">#454545</color>
+    <color name="studio_play">#4CAF50</color>
+    <color name="studio_pause">#E0A63C</color>
+    <color name="studio_stop">#E5533D</color>
+    <color name="studio_splash_bg">#0A0D12</color>
+    <color name="studio_splash_text">#E8F1FF</color>
 </resources>

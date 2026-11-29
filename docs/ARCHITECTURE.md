@@ -1,14 +1,14 @@
-# SURA ENGINE — Technical Architecture
+# SURA STUDIO — Technical Architecture
 
 ## 1. Design Goals & Constraints
 
-SURA ENGINE is a native **Android-first 2D/3D game development engine** written in **Kotlin** and powered by **libGDX** (`1.13.1`). It is designed to run on Android phones and tablets in **landscape orientation** (`sensorLandscape`), providing an offline-capable visual editor, live libGDX runtime preview, sandboxed Java scripting, animation timeline, asset management, optional user-configured AI assistance, and a verified Android Gradle/APK/AAB export pipeline.
+SURA STUDIO is a native **Android-first 2D/3D game development engine** written in **Kotlin** and powered by **libGDX** (`1.13.1`). It is designed to run on Android phones and tablets in **landscape orientation** (`sensorLandscape`), providing an offline-capable visual editor, live libGDX runtime preview, sandboxed Java scripting, animation timeline, asset management, optional user-configured AI assistance, and a verified Android Gradle/APK/AAB export pipeline.
 
 Key engineering principles:
 1. **Strict Separation of Concerns**: Pure engine data/math/serialization (`:core`), editor state/commands (`:editor`), AI proposals (`:ai`), and Android build export (`:build-pipeline`) have **zero dependency on Android SDK or libGDX**, enabling deterministic JVM compilation and unit testing.
 2. **Editor State vs. Runtime State Isolation**: Entering Play Mode deep-clones `editorScene` into an isolated `runtimeScene` (`EditorWorkspace.play()`). Physics, script mutations, audio, and particles run exclusively on `runtimeScene`; stopping Play Mode discards `runtimeScene` and restores `editorScene` intact.
 3. **Minimal Dependencies**: Zero-bloat custom JSON codec (`JsonCodec.kt`), custom dark charcoal Android Views/Drawables (no Material 3 bloat or heavy UI frameworks), Android Keystore AES-256-GCM directly via `javax.crypto`, and standard libGDX official modules only.
-4. **Honest Technical Boundaries**: libGDX provides rendering, audio, input, Box2D, Scene2D, and G3D — **not** a visual editor or on-device APK compiler. SURA ENGINE implements the full editor layer and a verified build pipeline without faking unsupported features.
+4. **Honest Technical Boundaries**: libGDX provides rendering, audio, input, Box2D, Scene2D, and G3D — **not** a visual editor or on-device APK compiler. SURA STUDIO implements the full editor layer and a verified build pipeline without faking unsupported features.
 
 ---
 
@@ -67,7 +67,7 @@ Key engineering principles:
 
 ## 3. Component & Scene Architecture
 
-SURA ENGINE uses a hybrid **Scene Graph + Ashley ECS Runtime Bridge**:
+SURA STUDIO uses a hybrid **Scene Graph + Ashley ECS Runtime Bridge**:
 - **Authoring / Serialization Layer (`:core`)**: Hierarchical `GameObject` tree with parent-child transforms (`worldTransform`), `PrefabAsset` instantiation, and 16 typed sealed `SuraComponent` definitions:
   1. `TransformComponent` (position, rotation, scale)
   2. `SpriteRendererComponent` (textures, sprite sheets/atlases, tint, flip, sorting layer/order)
@@ -113,7 +113,7 @@ SURA ENGINE uses a hybrid **Scene Graph + Ashley ECS Runtime Bridge**:
 
 ## 4. Scripting Sandbox & Security
 
-Running unverified code directly via `DexClassLoader` or `Runtime.exec` on Android is a severe security and stability risk. SURA ENGINE instead provides:
+Running unverified code directly via `DexClassLoader` or `Runtime.exec` on Android is a severe security and stability risk. SURA STUDIO instead provides:
 1. **`ScriptSecurityValidator` (Static Gate)**: Rejects blocked imports/packages (`java.io`, `java.net`, `java.lang.reflect`, `dalvik.*`, `android.*`), dangerous APIs (`Runtime`, `ProcessBuilder`, `System.exit`, `Class.forName`, `Thread`, `Unsafe`), and syntax errors before any script runs or any AI proposal is applied.
 2. **`SuraScriptInterpreter` (Bounded Execution Sandbox)**: Compiles Java `SuraBehaviour` classes (`onStart`, `onUpdate(float dt)`, `onFixedUpdate(float dt)`, `onCollisionEnter(String otherId)`, `onTriggerEnter(String otherId)`) into an in-memory AST executed with a strict **per-call instruction budget** (default `25,000` instructions) to stop infinite loops from freezing the UI thread.
 3. **Whitelisted Runtime API**: Scripts may only access `transform`, `physics`, `input`, `audio`, `scene`, `debug`, and `Math` — never the filesystem, network, or OS processes.
@@ -131,3 +131,17 @@ Running unverified code directly via `DexClassLoader` or `Runtime.exec` on Andro
   - Draggable horizontal and vertical panel splitters plus one-tap `L` / `R` / `B` panel collapse toggles for phones vs. tablets.
 - **Storage**: App-private workspace projects using `java.nio.file` (`minSdk = 26`), plus Android **Storage Access Framework (`OpenDocument` / `CreateDocument`)** for user-selected asset imports and ZIP project backups/restores without broad storage permissions.
 - **Credentials**: `SecureCredentialStore` encrypts user-supplied AI API keys and Remote Build tokens using an Android Keystore `AES/GCM/NoPadding` 256-bit key (`AndroidKeyStore`). No secrets are ever hardcoded or stored in project JSON files.
+
+---
+
+## 2b. v4.0 “Unity Mobile” Layer
+
+v4.0 adds three vertical slices on top of the v3.0 modules, each with a clean owner:
+
+| Slice | Owner | Notes |
+| :--- | :--- | :--- |
+| **GLES 3.0 render path** | `:runtime-gdx` (`SuraGdxApplication`, `SceneRenderer3D`, `GdxViewportFragment`) | `useGL30 = true`, `glEsVersion 0x00030000` manifest feature, `glesLevel` capability string, per-instance distance + frustum culling (`collectInstances` → `camera.frustum.boundsInFrustum`), `shadowDistance` caster gate, `renderedInstanceCount` / `culledInstanceCount` surfaced through `DebugStats.culledObjects`. |
+| **Texture import pipeline** | `:core` (`assets/TextureImportSettings.kt`) + `:runtime-gdx` (`GdxAssetCache`) + `:android` (`TextureImportDialogFragment`) | Settings are project data (`Assets/ImportSettings.json`, atomic writes), resolved at load time through `GdxAssetCache.importSettingsProvider`, and applied by `getTextureWithSettings` (downsample → upload → filter/wrap/mips). Changing settings calls `SuraGdxApplication.reloadTextureImportSettings()` which drops the resolved store and invalidates cached textures. |
+| **3D animation authoring** | `:core` (`animation/AnimationAuthoring.kt`) + `:editor` (`TimelineController`) + `:android` (Animator panel) | Clips remain the v3.0 `AnimationClip`/`AnimationTrack` model so the Ashley animator system keeps playing them. `AnimationAuthoring` adds the authoring verbs (create, key single channel, key full transform, sample for scrub, nearest-key snapping, deterministic asset paths). |
+
+Threading rule kept intact: import settings are read on the GL thread only through a lazily built, root-scoped store; the editor dialog writes from the UI thread and then invalidates caches via `Gdx.app.postRunnable`.

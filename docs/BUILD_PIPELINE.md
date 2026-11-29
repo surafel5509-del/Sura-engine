@@ -1,4 +1,4 @@
-# SURA ENGINE — Android APK/AAB Build & Export Pipeline
+# SURA STUDIO — Android APK/AAB Build & Export Pipeline
 
 ## 1. Engineering Evaluation of Android Build Options
 
@@ -14,7 +14,7 @@ We evaluated three architectures before implementing `:build-pipeline`:
 
 ### Selected Architecture: Verified Hybrid Pipeline
 
-SURA ENGINE implements **both verified backends** behind a clean `BuildBackend` interface (`build-pipeline/src/main/kotlin/com/suraengine/build/BuildBackends.kt`):
+SURA STUDIO implements **both verified backends** behind a clean `BuildBackend` interface (`build-pipeline/src/main/kotlin/com/suraengine/build/BuildBackends.kt`):
 1. **Offline Verified Default — `CompanionGradleExportBackend`**: Always works offline directly on the Android device. Validates all settings and exports a ready-to-compile libGDX Android Gradle project ZIP.
 2. **Optional Online — `RemoteBuildServiceBackend`**: Sends the validated Gradle ZIP to a user-configured HTTPS build server (`endpoint` + Android Keystore-encrypted token) and downloads the signed/debug `.apk` or `.aab`.
 

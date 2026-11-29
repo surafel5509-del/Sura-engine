@@ -231,13 +231,13 @@ class OfflineRuleBasedProvider : AiProvider {
         val lower = prompt.lowercase()
         return when {
             lower.contains("apk") || lower.contains("build") || lower.contains("export") ->
-                "Android Export in SURA ENGINE: Open Build > Export Android Project. SURA generates a complete Gradle + libGDX Android project bundle. You can compile a signed APK/AAB either via a configured Remote Build Service / GitHub Actions workflow, or by exporting the ZIP bundle for Android Studio / Companion Builder."
+                "Android Export in SURA STUDIO: Open Build > Export Android Project. SURA generates a complete Gradle + libGDX Android project bundle. You can compile a signed APK/AAB either via a configured Remote Build Service / GitHub Actions workflow, or by exporting the ZIP bundle for Android Studio / Companion Builder."
             lower.contains("3d") ->
                 "3D Workflow: Switch the viewport toolbar toggle to 3D. Use Scene > Create > 3D Cube/Sphere/Plane or drop an .obj/.g3dj/.g3db model from Asset Browser. Orbit with one-finger drag on empty space, pan with two fingers, pinch to zoom."
             lower.contains("anim") ->
                 "Animation Editor: Open the Timeline tab in the bottom panel, select a GameObject, move the playhead, tap +Key to record Position, Rotation, Scale, or Sprite Frame tracks, preview with Play, and save as .suraanim.json."
             else ->
-                "SURA ENGINE Quick Guide: Left panel manages Scene Hierarchy & Assets; Center viewport runs live libGDX 2D/3D rendering; Right panel inspects & adds components; Bottom panel hosts Console, Files, Timeline, Debug Stats, and Build Logs."
+                "SURA STUDIO Quick Guide: Left panel manages Scene Hierarchy & Assets; Center viewport runs live libGDX 2D/3D rendering; Right panel inspects & adds components; Bottom panel hosts Console, Files, Timeline, Debug Stats, and Build Logs."
         }
     }
 }

@@ -49,7 +49,7 @@ data class BuiltInAssetEntry(
 )
 
 /**
- * Built-in procedural studio asset library for SURA ENGINE.
+ * Built-in procedural studio asset library for SURA STUDIO.
  * Generates crisp real PNG textures/sprite sheets, Wavefront OBJ 3D meshes,
  * and synthesized 16-bit PCM WAV game sound effects directly into projects with zero external bloat.
  */
@@ -1989,7 +1989,7 @@ object BuiltInAssetPackGenerator {
     private fun buildCubeObj(w: Float, h: Float, d: Float): String {
         val hw = w * 0.5f; val hh = h * 0.5f; val hd = d * 0.5f
         return """
-            # SURA ENGINE Built-in 3D Block
+            # SURA STUDIO Built-in 3D Block
             o SuraBlock
             v -$hw -$hh $hd
             v $hw -$hh $hd
@@ -2019,7 +2019,7 @@ object BuiltInAssetPackGenerator {
     }
 
     private fun buildPyramidObj(): String = """
-        # SURA ENGINE Built-in 3D Pyramid
+        # SURA STUDIO Built-in 3D Pyramid
         o SuraPyramid
         v -0.6 0.0 0.6
         v 0.6 0.0 0.6
@@ -2037,7 +2037,7 @@ object BuiltInAssetPackGenerator {
     """.trimIndent() + "\n"
 
     private fun buildPillarObj(): String {
-        val sb = StringBuilder("# SURA ENGINE Built-in Octagonal Pillar\no SuraPillar\n")
+        val sb = StringBuilder("# SURA STUDIO Built-in Octagonal Pillar\no SuraPillar\n")
         val sides = 8
         for (y in listOf(0f, 2.2f)) {
             for (i in 0 until sides) {
@@ -2056,7 +2056,7 @@ object BuiltInAssetPackGenerator {
     }
 
     private fun buildLowPolyTreeObj(): String = """
-        # SURA ENGINE Built-in Low-Poly Pine 3D
+        # SURA STUDIO Built-in Low-Poly Pine 3D
         o SuraLowPolyTree
         v -0.18 0.0 0.18
         v 0.18 0.0 0.18
@@ -2086,7 +2086,7 @@ object BuiltInAssetPackGenerator {
     """.trimIndent() + "\n"
 
     private fun buildStarfighterObj(): String = """
-        # SURA ENGINE Built-in Starfighter 3D
+        # SURA STUDIO Built-in Starfighter 3D
         o SuraStarfighter
         v 0.0 0.15 -1.1
         v -0.9 -0.05 0.7

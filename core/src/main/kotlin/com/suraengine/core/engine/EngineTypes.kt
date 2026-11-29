@@ -22,6 +22,8 @@ data class DebugStats(
     val physicsBodies2D: Int = 0,
     val physicsBodies3D: Int = 0,
     val activeLights: Int = 0,
+    /** Objects skipped by frustum / draw-distance culling on the last frame. */
+    val culledObjects: Int = 0,
     val usedMemoryMb: Float = 0f,
     val loadedTextures: Int = 0,
     val textureMemoryKb: Int = 0,

@@ -76,4 +76,16 @@
         <item name="android:textColorPrimary">@color/sura_text_primary</item>
         <item name="android:textColorSecondary">@color/sura_text_secondary</item>
     </style>
+
+    <!-- SURA STUDIO v4.0 launch theme: fullscreen, no chrome, gradient backdrop. -->
+    <style name="Theme.SuraSplash" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_splash</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@color/studio_splash_bg</item>
+        <item name="android:navigationBarColor">@color/studio_splash_bg</item>
+        <item name="colorAccent">@color/sura_accent</item>
+        <item name="android:textColorPrimary">@color/studio_splash_text</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

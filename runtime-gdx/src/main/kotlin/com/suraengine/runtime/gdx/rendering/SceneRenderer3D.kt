@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Camera
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g3d.Environment
+import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.ModelBatch
 import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute
@@ -20,6 +21,7 @@ import com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.math.collision.BoundingBox
 import com.badlogic.gdx.utils.Disposable
 import com.suraengine.core.components.CameraComponent
 import com.suraengine.core.components.CameraProjection
@@ -47,7 +49,7 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * SURA ENGINE v3.0 libGDX G3D renderer.
+ * SURA STUDIO v3.0 libGDX G3D renderer.
  *
  *  - Procedural gradient sky dome driven by the scene SkyPreset (top / horizon / ground + sun disc)
  *  - Real `DirectionalShadowLight` shadow mapping with automatic GLES fallback
@@ -81,6 +83,9 @@ class SceneRenderer3D(
     private val tmpVec = Vector3()
     private val tmpDir = Vector3()
     private val shadowCenter = Vector3()
+    private val tmpBounds = BoundingBox()
+    /** Cached local-space bounds per shared [Model] so culling never re-scans meshes each frame. */
+    private val modelBoundsCache = java.util.IdentityHashMap<Model, BoundingBox>()
     private val materialColor = Color()
     private val fogTint = Color()
     private val sunCore = Color()
@@ -95,6 +100,21 @@ class SceneRenderer3D(
     /** True when the last frame actually rendered a shadow map pass. */
     var shadowsActive: Boolean = false
         private set
+
+    /** Objects skipped this frame by frustum / draw-distance culling (debug stats). */
+    var culledInstanceCount: Int = 0
+        private set
+
+    /** Objects actually submitted to the 3D batch this frame. */
+    var renderedInstanceCount: Int = 0
+        private set
+
+    /** Drops cached local bounds after a model is edited / reloaded (3D Model Editor writes). */
+    fun clearBoundsCache() = modelBoundsCache.clear()
+
+    /** Effective renderer path: "GLES 3.0" when a core-profile context is active. */
+    val glesLevel: String
+        get() = if (shadowSupported) "GLES 3.0" else "GLES 2.0"
 
     init {
         val candidate = if (runCatching { Gdx.graphics.isGL30Available() }.getOrDefault(false)) {
@@ -124,8 +144,13 @@ class SceneRenderer3D(
         debugBounds: Boolean,
         deltaSeconds: Float,
         shadingMode: ViewportShadingMode = ViewportShadingMode.SHADED,
+        frustumCulling: Boolean = true,
+        drawDistance: Float = 260f,
+        shadowDistance: Float = 96f,
     ) {
         lastDrawCalls = 0
+        culledInstanceCount = 0
+        renderedInstanceCount = 0
         currentScene = scene
         cameraPosition = camera.position
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
@@ -142,7 +167,7 @@ class SceneRenderer3D(
         val wireframeViewport = shadingMode == ViewportShadingMode.WIREFRAME
         val instances = LinkedHashMap<String, Pair<ModelInstance, MeshRendererComponent>>()
         if (!wireframeViewport) {
-            collectInstances(scene, mode, deltaSeconds, shadingMode, instances)
+            collectInstances(scene, camera, mode, deltaSeconds, shadingMode, frustumCulling, drawDistance, instances)
         }
         renderWireframeObjects(scene, camera, wireframeViewport)
 
@@ -157,8 +182,14 @@ class SceneRenderer3D(
                     light.begin(shadowCenter, camera.direction)
                     shadowBatch.begin(light.camera)
                     if (scene.shadowsEnabled) {
+                        val maxShadowDist = shadowDistance.coerceIn(10f, 600f)
                         for ((_, pair) in instances) {
-                            if (pair.second.castShadows) shadowBatch.render(pair.first)
+                            if (!pair.second.castShadows) continue
+                            val inst = pair.first
+                            val dx = inst.transform.getTranslation(tmpVec).x - shadowCenter.x
+                            val dz = tmpVec.z - shadowCenter.z
+                            if (dx * dx + dz * dz > maxShadowDist * maxShadowDist) continue
+                            shadowBatch.render(inst)
                         }
                     }
                     shadowBatch.end()
@@ -189,11 +220,16 @@ class SceneRenderer3D(
 
     private fun collectInstances(
         scene: Scene,
+        camera: Camera,
         mode: EngineMode,
         deltaSeconds: Float,
         shadingMode: ViewportShadingMode,
+        frustumCulling: Boolean,
+        drawDistance: Float,
         out: LinkedHashMap<String, Pair<ModelInstance, MeshRendererComponent>>,
     ) {
+        val maxDistance = drawDistance.coerceIn(40f, 4000f)
+        val maxDistanceSq = maxDistance * maxDistance
         for (go in scene.objects.values) {
             if (!scene.isActiveInHierarchy(go.id)) continue
             val mesh = go.getComponent<MeshRendererComponent>()?.takeIf { it.enabled } ?: continue
@@ -227,6 +263,33 @@ class SceneRenderer3D(
                 .rotate(Vector3.X, wt.rotationEuler.x)
                 .rotate(Vector3.Z, wt.rotationEuler.z)
                 .scale(wt.scale.x, wt.scale.y, wt.scale.z)
+
+            // ---- Culling: draw distance first (cheap), then frustum (Unity-style) ----
+            if (cameraPosition != null) {
+                val cdx = wt.position.x - cameraPosition!!.x
+                val cdy = wt.position.y - cameraPosition!!.y
+                val cdz = wt.position.z - cameraPosition!!.z
+                if (cdx * cdx + cdy * cdy + cdz * cdz > maxDistanceSq) {
+                    culledInstanceCount++
+                    continue
+                }
+            }
+            if (frustumCulling) {
+                val visible = try {
+                    val local = modelBoundsCache[cached.instance.model]
+                        ?: cached.instance.model.calculateBoundingBox(BoundingBox())
+                            .also { modelBoundsCache[cached.instance.model] = it }
+                    tmpBounds.set(local).mul(cached.instance.transform)
+                    camera.frustum.boundsInFrustum(tmpBounds)
+                } catch (ignored: Exception) {
+                    true
+                }
+                if (!visible) {
+                    culledInstanceCount++
+                    continue
+                }
+            }
+            renderedInstanceCount++
 
             applyMaterial(cached.instance, mesh, shadingMode, wt.position)
 

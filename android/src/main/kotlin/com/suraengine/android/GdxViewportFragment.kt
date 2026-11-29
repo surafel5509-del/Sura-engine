@@ -36,6 +36,9 @@ class GdxViewportFragment : AndroidFragmentApplication() {
     ): View {
         val app = requireActivity().application as SuraApplication
         val config = AndroidApplicationConfiguration().apply {
+            // SURA STUDIO v4.0: request an OpenGL ES 3.0 core context (falls back to GLES 2.0
+            // automatically on the handful of legacy devices that lack it).
+            useGL30 = true
             useAccelerometer = false
             useCompass = false
             useGyroscope = false
@@ -69,6 +72,7 @@ class GdxViewportFragment : AndroidFragmentApplication() {
             Log.e(TAG, "Primary libGDX viewport initialization failed, trying safe RGB565 fallback", primaryErr)
             try {
                 val safeConfig = AndroidApplicationConfiguration().apply {
+                    useGL30 = false
                     useAccelerometer = false
                     useCompass = false
                     useGyroscope = false
@@ -96,7 +100,7 @@ class GdxViewportFragment : AndroidFragmentApplication() {
                     textSize = 12f
                     gravity = Gravity.CENTER
                     setPadding(24, 24, 24, 24)
-                    text = "SURA ENGINE Viewport Diagnostic\n\n" +
+                    text = "SURA STUDIO Viewport Diagnostic\n\n" +
                         "OpenGL ES / libGDX could not start on this surface:\n" +
                         "${fallbackErr.javaClass.simpleName}: ${fallbackErr.message}"
                 }

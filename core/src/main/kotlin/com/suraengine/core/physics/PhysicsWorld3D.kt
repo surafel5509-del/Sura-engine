@@ -20,7 +20,7 @@ data class CollisionEvent3D(
 )
 
 /**
- * Real-time 3D Rigidbody & Collision Physics World for SURA ENGINE v3.0.
+ * Real-time 3D Rigidbody & Collision Physics World for SURA STUDIO v3.0.
  * Pure Kotlin (JVM & Android) with deterministic fixed-timestep integration,
  * Box/Sphere/Capsule/MeshBounds collision resolution, friction/restitution impulses,
  * trigger detection, grounded queries, and 3D raycasting.

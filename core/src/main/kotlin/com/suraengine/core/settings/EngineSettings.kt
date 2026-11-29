@@ -38,6 +38,11 @@ data class GraphicsSettings(
     var batterySaverInEditMode: Boolean = true,
     var debugPhysicsOverlay: Boolean = false,
     var defaultPixelArtFilter: Boolean = true,
+    // ---- v4.0 renderer performance ----
+    var frustumCulling: Boolean = true,
+    var drawDistance: Float = 260f,
+    var shadowDistance: Float = 96f,
+    var maxTextureSize: Int = 2048,
 )
 
 data class InputSettings(
@@ -83,9 +88,9 @@ data class EngineSettings(
     val storage: StorageSettings = StorageSettings(),
 ) {
     companion object {
-        const val ENGINE_NAME = "SURA ENGINE"
-        const val ENGINE_VERSION = "3.0.0"
-        const val RUNTIME_BACKEND = "libGDX 1.13.1 + Box2D + 3D Physics + G3D Shadows + 3D Audio"
+        const val ENGINE_NAME = "SURA STUDIO"
+        const val ENGINE_VERSION = "4.0.0"
+        const val RUNTIME_BACKEND = "libGDX 1.13.1 + OpenGL ES 3.0 + Box2D + 3D Physics + G3D Shadows + 3D Audio"
     }
 }
 
@@ -132,7 +137,11 @@ object EngineSettingsSerializer {
                     .put("showFpsOverlay", settings.graphics.showFpsOverlay)
                     .put("batterySaverInEditMode", settings.graphics.batterySaverInEditMode)
                     .put("debugPhysicsOverlay", settings.graphics.debugPhysicsOverlay)
-                    .put("defaultPixelArtFilter", settings.graphics.defaultPixelArtFilter),
+                    .put("defaultPixelArtFilter", settings.graphics.defaultPixelArtFilter)
+                    .put("frustumCulling", settings.graphics.frustumCulling)
+                    .put("drawDistance", settings.graphics.drawDistance)
+                    .put("shadowDistance", settings.graphics.shadowDistance)
+                    .put("maxTextureSize", settings.graphics.maxTextureSize),
             )
             .put(
                 "input",
@@ -208,6 +217,10 @@ object EngineSettingsSerializer {
             s.graphics.batterySaverInEditMode = g.bool("batterySaverInEditMode", s.graphics.batterySaverInEditMode)
             s.graphics.debugPhysicsOverlay = g.bool("debugPhysicsOverlay", s.graphics.debugPhysicsOverlay)
             s.graphics.defaultPixelArtFilter = g.bool("defaultPixelArtFilter", s.graphics.defaultPixelArtFilter)
+            s.graphics.frustumCulling = g.bool("frustumCulling", s.graphics.frustumCulling)
+            s.graphics.drawDistance = g.float("drawDistance", s.graphics.drawDistance).coerceIn(40f, 4000f)
+            s.graphics.shadowDistance = g.float("shadowDistance", s.graphics.shadowDistance).coerceIn(10f, 600f)
+            s.graphics.maxTextureSize = g.int("maxTextureSize", s.graphics.maxTextureSize).coerceIn(256, 4096)
         }
         root.obj("input")?.let { i ->
             s.input.touchGizmoHitRadiusDp = i.int("touchGizmoHitRadiusDp", s.input.touchGizmoHitRadiusDp)

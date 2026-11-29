@@ -289,7 +289,7 @@ object InspectorPanelBuilder {
             projCard.addView(label("Project: ${config?.name ?: "Untitled"}", muted = false))
             projCard.addView(label("Package: ${config?.packageName ?: "com.suraengine.game"}", muted = true))
             projCard.addView(label("Scene: ${scene.name} (${scene.dimensionMode.name})", muted = true))
-            projCard.addView(label("Engine: SURA ENGINE v${com.suraengine.core.settings.EngineSettings.ENGINE_VERSION}", muted = true))
+            projCard.addView(label("Engine: SURA STUDIO v${com.suraengine.core.settings.EngineSettings.ENGINE_VERSION}", muted = true))
             container.addView(projCard)
 
             val envCard = cardContainer()

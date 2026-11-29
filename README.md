@@ -1,6 +1,8 @@
-# SURA ENGINE v3.0 — Unity 6-Class 2D/3D Game Engine
+# SURA STUDIO v4.0 “Unity Mobile” — A Product-Grade Android 3D Game Engine
 
-**SURA ENGINE v3.0** is a professional, Unity-6-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
+**SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
+
+v4.0 lifts that foundation into a **Unity Mobile** release: a **hardware OpenGL ES 3.0 context** with `GL30` capability detection, frustum culling plus shadow-distance/draw-distance budgets on every instance, a **Unity-style texture import pipeline** (`Assets/ImportSettings.json` per-asset filter / wrap / mip / max-size / compression / sprite mode, hot-reloaded in the viewport), a **3D transform animation authoring** stack (multi-channel clips, full-pose keying, scrub preview, `.suraanim.json` assets), a **redrawn Unity-grey editor theme**, and a **studio splash screen with its own emblem**.
 
 ---
 
@@ -8,7 +10,7 @@
 
 ```text
 +---------------------------------------------------------------------------------------------------+
-| [S] SURA ENGINE | File Edit View Project Scene Build Tools Help       [SuraPlatformerPro / Sample] |
+| [S] SURA STUDIO | File Edit View Project Scene Build Tools Help       [SuraPlatformerPro / Sample] |
 +---------------------------------------------------------------------------------------------------+
 | Save ↶ ↷ | Sel ✥Move ⟳Rot ⤢Scale ▭Rect ▦Tile ⊞Snap | ▶Play ❚❚ ■ ↻ | 2D/3D | ✦Assets+ | Android AI |
 +----------------------+---------------------------------------------------+------------------------+
@@ -22,11 +24,40 @@
 |  [🖼 hero.png]       | [Console] [Animator] [Profiler] [Build] [Files]   | Rigidbody2D/Collider2D |
 |  [🖼 terrain.png]    | [INFO] Ready · 60 FPS Sparkline · Tex VRAM KB     | [  Add Component  +  ] |
 +----------------------+---------------------------------------------------+------------------------+
-| ● Ready · 14 Objects · Selected: Player                        SURA ENGINE v3.0.0 · Build Android |
+| ● Ready · 14 Objects · Selected: Player                        SURA STUDIO v4.0.0 · GLES 3.0 · Build Android |
 +---------------------------------------------------------------------------------------------------+
 ```
 
-Color palette: `#181C24` canvas, `#1E222B` chrome, `#232833` panels, `#2B313F` cards, `#363E4F` 1px borders, `#E6ECF5` primary text, `#99A6BA` secondary text, `#2D7BE5` active studio blue, `#3CCF65` Play/Ready green, `#EB4D4D`/`#42C966`/`#408CFF` X/Y/Z axis chips.
+Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#383838` panels, `#424242` cards, `#1B1B1B` 1px dividers, `#D6D6D6` primary text, `#9E9E9E` secondary text, `#2E7DF0` active studio blue, `#2C5D87` selected row, `#4CAF50` Play/Ready green, `#E5533D`/`#4CAF50`/`#4A90E2` X/Y/Z axis chips.
+
+---
+
+## What’s New in v4.0 — “Unity Mobile”
+
+### 1. OpenGL ES 3.0 renderer
+- `AndroidApplicationConfiguration.useGL30 = true` — the runtime requests a **GLES 3.0 core context** and the manifest now declares `android:glEsVersion="0x00030000"` (`required="true"`). A safe GLES 2.0 fallback context is created automatically if device creation ever fails.
+- `SceneRenderer3D` reports `glesLevel` (`GLES 3.0` / `GLES 2.0`) and exposes `renderedInstanceCount` / `culledInstanceCount`; the profiler shows culled objects every frame.
+- **Frustum culling**: every instance is distance-tested against `drawDistance` and bounding-box tested against the active camera frustum before submission; the shadow pass skips casters beyond `shadowDistance`.
+- GPU hygiene: `maxTextureSize` caps uploads, mip generation is per-asset, and textures are reused from a settings-aware cache keyed by `Filter|Wrap|Mips|MaxSize|Compression`.
+
+### 2. Professional texture import system
+- `TextureImportSettings` (core) — filter mode, wrap mode, mip maps, max size, compression (`AUTO`/`NONE`/`ETC2`/`ASTC`), sprite mode, pixels-per-unit, sRGB and readable flags, with `normalized()`, `cacheKey()` and `summary()`.
+- `TextureImportSettingsStore` persists them to `Assets/ImportSettings.json` (atomic temp-file writes) so settings travel with the project.
+- **Import dialog** (long-press any texture in the Asset browser → *Import Settings…*): tap-to-cycle rows for every option, Apply hot-reloads the viewport without restarting Play mode.
+- `GdxAssetCache.getTextureWithSettings()` downsamples oversized art and applies filter/wrap/mips at upload time; a `PIXEL_ART` preset ships for crisp sprite work.
+
+### 3. 3D animation: create & build
+- `AnimationAuthoring` (core) — `createTransformClip`, `keyframeProperty`, `keyframeTransform`, `captureTransform` (keys all 9 transform channels in one tap), `sampleTransform` / `applySample` for scrub preview, `nearestKeyframeTime`, `timeFromFraction`, `summarize`, and deterministic `clipAssetPath()` → `Assets/Animations/<name>.suraanim.json`.
+- **Animator panel** — `New` clip, `Key 3D` full-pose capture at the playhead, `+ Key` / `- Key` per channel, track picker, duration cycling (1/2/3/5/10 s), live readout showing clip name, playhead, length and total keyframes, plus `Save Clip` which writes the asset and attaches an `AnimatorComponent` to the selected object.
+- Runtime playback stays on the Ashley ECS animator system, so authored clips play in Game mode and in exported builds.
+
+### 4. Product identity: logo + splash
+- `SplashActivity` with `Theme.SuraSplash`: graphite radial-gradient backdrop, the SURA hexagon/“S” emblem with tri-axis gizmo ticks, staged fade-and-rise reveal, then a cross-fade into the editor. Tapping skips instantly.
+- `logo_sura_mark.xml` is a pure vector (sharp at any density, ~2 KB) used for the splash, and the launcher icon shares the same silhouette.
+- Whole app rebranded to **SURA STUDIO v4.0** (versionCode 4), and `EngineSettings.ENGINE_NAME` / `ENGINE_VERSION` / `RUNTIME_BACKEND` now report the studio identity and GLES 3.0 backend.
+
+### 5. Coat of paint
+- Unity-class dark greys across every panel, tab, input and dialog (see the palette above), 1 px hairlines instead of rounded glow cards, and consistent studio chrome.
 
 ---
 
@@ -147,7 +178,7 @@ gradle :core:test :editor:test :ai:test :build-pipeline:test
 # Compile libGDX runtime module
 gradle :runtime-gdx:compileKotlin
 
-# Build SURA ENGINE Editor Debug APK (automatically extracts libGDX native .so ABIs)
+# Build SURA STUDIO Editor Debug APK (automatically extracts libGDX native .so ABIs)
 gradle :android:assembleDebug
 
 # Install directly onto a connected Android device/emulator
