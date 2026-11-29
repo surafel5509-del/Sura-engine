@@ -21,6 +21,8 @@ SURA ENGINE is engineered to avoid fake abstractions or exaggerated claims. This
 
 Transparency about what was directly compiled and executed during development versus what requires an online Android SDK environment:
 
+- **Verified green end-to-end on GitHub Actions** — run [`46279590188`](https://github.com/surafel5509-del/Sura-engine/actions/runs/46279590188) at commit `09d458b`
+  (JVM unit tests → Robolectric SDK 26/28/34 → Android Lint → `:runtime-gdx:compileKotlin` → `:android:assembleDebug` → API 33 KVM emulator launch).
 - **Directly Compiled & Executed (GitHub Actions `android-ci.yml` — JVM test job)**:
   - `:core` — compiled cleanly; unit tests executed and passing, including v3.0 `PhysicsWorld3D` (fall/rest/raycast/grounded), `ProceduralMesh3D` template + OBJ round-trip, 86-asset pack coverage, flagship-template scene/asset integrity, and sky/fog/3D-component serialization suites.
   - `:editor` — compiled cleanly; workspace/command/timeline/script-engine tests passing.
