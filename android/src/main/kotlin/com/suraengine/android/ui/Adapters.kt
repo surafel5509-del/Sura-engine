@@ -17,6 +17,7 @@ import com.suraengine.core.components.LightComponent
 import com.suraengine.core.components.MeshRendererComponent
 import com.suraengine.core.components.ParticleEmitterComponent
 import com.suraengine.core.components.SpriteRendererComponent
+import com.suraengine.core.project.RecentProjectEntry
 import com.suraengine.core.scene.GameObject
 import com.suraengine.editor.console.ConsoleEntry
 import com.suraengine.editor.console.LogLevel
@@ -165,7 +166,7 @@ class AssetAdapter(
                 AssetCategory.FONTS -> "TTF" to "#E6ECF5"
                 AssetCategory.ANIMATIONS -> "ANM" to "#FB923C"
                 AssetCategory.MATERIALS -> "MAT" to "#F87171"
-                AssetCategory.OTHER -> if (asset.isDirectory) "DIR" else "FILE" to "#99A6BA"
+                AssetCategory.OTHER -> (if (asset.isDirectory) "DIR" else "FILE") to "#99A6BA"
             }
             holder.txtTag.text = tagText
             holder.txtTag.setTextColor(Color.parseColor(tagColor))
@@ -214,5 +215,44 @@ class ConsoleAdapter : RecyclerView.Adapter<ConsoleAdapter.VH>() {
             LogLevel.INFO -> Color.parseColor("#CBD5E1")
         }
         holder.txtLine.setTextColor(color)
+    }
+}
+
+class ProjectListAdapter(
+    private val onOpen: (RecentProjectEntry) -> Unit,
+    private val onLongPress: (View, RecentProjectEntry) -> Unit,
+) : RecyclerView.Adapter<ProjectListAdapter.VH>() {
+    private var entries: List<RecentProjectEntry> = emptyList()
+
+    fun submit(items: List<RecentProjectEntry>) {
+        entries = items
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_asset_row, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount(): Int = entries.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val e = entries[position]
+        holder.txtTag.text = if (e.dimensionMode.name.contains("3D")) "3D" else "2D"
+        holder.txtTag.visibility = View.VISIBLE
+        holder.txtName.text = e.name
+        holder.txtMeta.text = e.path
+        holder.root.setOnClickListener { onOpen(e) }
+        holder.root.setOnLongClickListener {
+            onLongPress(it, e)
+            true
+        }
+    }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val root: View = v.findViewById(R.id.assetRowRoot)
+        val txtTag: TextView = v.findViewById(R.id.txtAssetTypeTag)
+        val txtName: TextView = v.findViewById(R.id.txtAssetName)
+        val txtMeta: TextView = v.findViewById(R.id.txtAssetMeta)
     }
 }

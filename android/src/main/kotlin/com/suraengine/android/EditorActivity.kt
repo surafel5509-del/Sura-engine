@@ -120,7 +120,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 Files.deleteIfExists(tmpZip)
                 workspace.openProject(restored.rootDir)
                 TextureThumbnailCache.clear()
-                viewportFragment?.gdxApp?.invalidateTextureCache()
+                viewportFragment?.gdxApp?.invalidateTextureCache(null)
                 workspace.console.success(LogCategory.ENGINE, "Restored project '${restored.config.name}' from ZIP.")
             }.onFailure {
                 workspace.console.error(LogCategory.ENGINE, "Restore failed: ${it.message}")
