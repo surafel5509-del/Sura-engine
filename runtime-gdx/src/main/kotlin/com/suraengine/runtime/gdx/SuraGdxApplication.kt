@@ -416,10 +416,16 @@ class SuraGdxApplication(
         workspace.camera3D.pitchDegrees = 26f
     }
 
-    fun invalidateTextureCache(relativePath: String) {
+    fun invalidateTextureCache(relativePath: String? = null) {
         if (!created) return
         Gdx.app?.postRunnable {
-            if (created) assetCache.invalidateTexture(relativePath)
+            if (created) {
+                if (relativePath.isNullOrBlank()) {
+                    assetCache.clearProjectResources()
+                } else {
+                    assetCache.invalidateTexture(relativePath)
+                }
+            }
         }
     }
 
