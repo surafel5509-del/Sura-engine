@@ -32,7 +32,16 @@ jobs:
           gradle-version: 8.11.1
 
       - name: Run Core, Editor, AI & Build-Pipeline Unit Tests
-        run: gradle :core:test :editor:test :ai:test :build-pipeline:test --stacktrace
+        run: |
+          set +e
+          gradle :core:test :editor:test :ai:test :build-pipeline:test --stacktrace 2>&1 | tee /tmp/unit.log
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" -ne 0 ]; then
+            ERR=$(grep -E "(^e: |FAILED|FAILURE:|AssertionError|Exception|Unresolved|error:)" /tmp/unit.log | head -n 60 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Unit Test Failure::$ERR"
+            exit "$RC"
+          fi
+          echo "::notice title=Unit Tests Passed::Core, Editor, AI, and Build-Pipeline test suites all passed."
 
       - name: Run Android Robolectric Startup Tests (SDK 26, 28, 34)
         run: |
@@ -41,11 +50,14 @@ jobs:
           RC=${PIPESTATUS[0]}
           if [ "$RC" -ne 0 ]; then
             XML_DUMP=$(grep -h -A 35 "<failure" android/build/test-results/testDebugUnitTest/TEST-*.xml 2>/dev/null | head -n 90)
+            if [ -z "$XML_DUMP" ]; then
+              XML_DUMP=$(grep -E "(^e: |FAILED|FAILURE:|Unresolved|error:|ERROR:)" /tmp/robo.log | head -n 60)
+            fi
             MSG=$(printf "%s" "$XML_DUMP" | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=Robolectric Test Failure::$MSG"
             exit "$RC"
           fi
-          echo "::notice title=Robolectric Passed::EditorActivity & all 5 dialogs passed on SDK 26 (Android 8), SDK 28 (Android 9), and SDK 34 (Android 14)."
+          echo "::notice title=Robolectric Passed::EditorActivity & all 8 studio dialogs passed on SDK 26 (Android 8), SDK 28 (Android 9), and SDK 34 (Android 14)."
 
       - name: Run Android Lint (NewApi / MinSdk 26 / Resources Audit)
         run: |
@@ -63,7 +75,15 @@ jobs:
           fi
 
       - name: Compile libGDX Runtime Module
-        run: gradle :runtime-gdx:compileKotlin --stacktrace
+        run: |
+          set +e
+          gradle :runtime-gdx:compileKotlin --stacktrace 2>&1 | tee /tmp/gdx.log
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" -ne 0 ]; then
+            ERR=$(grep -E "(^e: |FAILED|FAILURE:|Unresolved|error:)" /tmp/gdx.log | head -n 60 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=runtime-gdx Compile Failure::$ERR"
+            exit "$RC"
+          fi
 
       - name: Assemble Android Editor Debug APK
         run: |

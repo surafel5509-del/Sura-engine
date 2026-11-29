@@ -338,7 +338,7 @@ class SuraEngineCoreTest {
         assertEquals('F'.code.toByte(), jumpWav[3])
 
         // Verify valid Wavefront OBJ on 3D models
-        val crateObj = com.suraengine.core.assets.BuiltInAssetPackGenerator.generateBytes("model_crate")
+        val crateObj = com.suraengine.core.assets.BuiltInAssetPackGenerator.generateBytes("cube_beveled")
         assertNotNull(crateObj)
         val objText = String(crateObj!!, java.nio.charset.StandardCharsets.UTF_8)
         assertTrue(objText.contains("v "))
