@@ -102,8 +102,18 @@ class AssetLibraryDialogFragment : DialogFragment() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320))
         }
 
-        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        class LibVH(
+            val card: LinearLayout,
+            val thumb: ImageView,
+            val badge: TextView,
+            val title: TextView,
+            val meta: TextView,
+            val btnSpawn: TextView,
+            val btnInstall: TextView,
+        ) : RecyclerView.ViewHolder(card)
+
+        val adapter = object : RecyclerView.Adapter<LibVH>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LibVH {
                 val card = LinearLayout(parent.context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -117,14 +127,12 @@ class AssetLibraryDialogFragment : DialogFragment() {
                     }
                 }
                 val thumb = ImageView(parent.context).apply {
-                    id = 2001
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundResource(R.drawable.bg_thumb_frame)
                     setPadding(dp(4), dp(4), dp(4), dp(4))
                     layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
                 }
                 val badge = TextView(parent.context).apply {
-                    id = 2005
                     setTextColor(Color.parseColor("#38BDF8"))
                     textSize = 13f
                     gravity = Gravity.CENTER
@@ -132,7 +140,6 @@ class AssetLibraryDialogFragment : DialogFragment() {
                     layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
                 }
                 val title = TextView(parent.context).apply {
-                    id = 2002
                     setTextColor(Color.parseColor("#E6ECF5"))
                     textSize = 10f
                     isSingleLine = true
@@ -142,7 +149,6 @@ class AssetLibraryDialogFragment : DialogFragment() {
                     }
                 }
                 val meta = TextView(parent.context).apply {
-                    id = 2003
                     setTextColor(Color.parseColor("#99A6BA"))
                     textSize = 8.5f
                     isSingleLine = true
@@ -156,7 +162,6 @@ class AssetLibraryDialogFragment : DialogFragment() {
                     }
                 }
                 val btnSpawn = TextView(parent.context).apply {
-                    id = 2004
                     text = "+ Scene"
                     setTextColor(Color.WHITE)
                     textSize = 9f
@@ -165,7 +170,6 @@ class AssetLibraryDialogFragment : DialogFragment() {
                     layoutParams = LinearLayout.LayoutParams(0, dp(20), 1f).apply { marginEnd = dp(3) }
                 }
                 val btnInstall = TextView(parent.context).apply {
-                    id = 2006
                     text = "Add"
                     setTextColor(Color.parseColor("#3CCF65"))
                     textSize = 9f
@@ -180,20 +184,20 @@ class AssetLibraryDialogFragment : DialogFragment() {
                 card.addView(title)
                 card.addView(meta)
                 card.addView(btnRow)
-                return object : RecyclerView.ViewHolder(card) {}
+                return LibVH(card, thumb, badge, title, meta, btnSpawn, btnInstall)
             }
 
             override fun getItemCount(): Int = filtered.size
 
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            override fun onBindViewHolder(holder: LibVH, position: Int) {
                 val entry = filtered[position]
-                val card = holder.itemView as LinearLayout
-                val thumb = card.findViewById<ImageView>(2001)
-                val badge = card.findViewById<TextView>(2005)
-                val title = card.findViewById<TextView>(2002)
-                val meta = card.findViewById<TextView>(2003)
-                val btnSpawn = card.findViewById<TextView>(2004)
-                val btnInstall = card.findViewById<TextView>(2006)
+                val card = holder.card
+                val thumb = holder.thumb
+                val badge = holder.badge
+                val title = holder.title
+                val meta = holder.meta
+                val btnSpawn = holder.btnSpawn
+                val btnInstall = holder.btnInstall
 
                 title.text = entry.title
                 val installed = projectRoot != null && Files.exists(projectRoot.resolve(entry.relativePath))

@@ -172,8 +172,15 @@ class TexturePickerDialogFragment : DialogFragment() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(300))
         }
 
-        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        class TexVH(
+            val card: LinearLayout,
+            val img: ImageView,
+            val tvTitle: TextView,
+            val tvSub: TextView,
+        ) : RecyclerView.ViewHolder(card)
+
+        val adapter = object : RecyclerView.Adapter<TexVH>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TexVH {
                 val card = LinearLayout(parent.context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -187,14 +194,12 @@ class TexturePickerDialogFragment : DialogFragment() {
                     }
                 }
                 val img = ImageView(parent.context).apply {
-                    id = 1001
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundResource(R.drawable.bg_thumb_frame)
                     setPadding(dp(3), dp(3), dp(3), dp(3))
                     layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
                 }
                 val tvTitle = TextView(parent.context).apply {
-                    id = 1002
                     setTextColor(Color.parseColor("#E6ECF5"))
                     textSize = 10f
                     isSingleLine = true
@@ -204,7 +209,6 @@ class TexturePickerDialogFragment : DialogFragment() {
                     }
                 }
                 val tvSub = TextView(parent.context).apply {
-                    id = 1003
                     setTextColor(Color.parseColor("#99A6BA"))
                     textSize = 8.5f
                     isSingleLine = true
@@ -213,17 +217,17 @@ class TexturePickerDialogFragment : DialogFragment() {
                 card.addView(img)
                 card.addView(tvTitle)
                 card.addView(tvSub)
-                return object : RecyclerView.ViewHolder(card) {}
+                return TexVH(card, img, tvTitle, tvSub)
             }
 
             override fun getItemCount(): Int = displayedItems.size
 
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            override fun onBindViewHolder(holder: TexVH, position: Int) {
                 val item = displayedItems[position]
-                val card = holder.itemView as LinearLayout
-                val img = card.findViewById<ImageView>(1001)
-                val tvTitle = card.findViewById<TextView>(1002)
-                val tvSub = card.findViewById<TextView>(1003)
+                val card = holder.card
+                val img = holder.img
+                val tvTitle = holder.tvTitle
+                val tvSub = holder.tvSub
 
                 tvTitle.text = item.displayName
                 tvSub.text = item.subtitle
