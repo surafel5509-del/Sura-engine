@@ -47,8 +47,11 @@ jobs:
         run: |
           ls -lh android/build/outputs/apk/debug/*.apk
           APK_FILE=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
-          echo "Inspecting native libraries inside $APK_FILE:"
-          unzip -l "$APK_FILE" | grep "\.so$"
+          APK_SIZE=$(du -h "$APK_FILE" | cut -f1)
+          SO_LIST=$(unzip -l "$APK_FILE" | grep "\.so$" | awk '{print $4}' | tr '\n' ' ')
+          echo "APK: $APK_FILE ($APK_SIZE)"
+          echo "Native libs: $SO_LIST"
+          echo "::notice title=APK Verified::Built $APK_FILE ($APK_SIZE) with native libs: $SO_LIST"
 
       - name: Upload SURA ENGINE Editor Debug APK
         uses: actions/upload-artifact@v4
