@@ -12,9 +12,12 @@
     <string name="tab_hierarchy">Hierarchy</string>
     <string name="tab_assets">Assets</string>
     <string name="tab_inspector">Inspector</string>
+    <string name="tab_project_settings">Project Settings</string>
+    <string name="tab_scene">Scene</string>
+    <string name="tab_game">Game</string>
     <string name="tab_console">Console</string>
     <string name="tab_files">Files</string>
-    <string name="tab_timeline">Timeline</string>
-    <string name="tab_debug">Debug</string>
+    <string name="tab_timeline">Animator</string>
+    <string name="tab_debug">Profiler</string>
     <string name="tab_build_logs">Build Logs</string>
 </resources>

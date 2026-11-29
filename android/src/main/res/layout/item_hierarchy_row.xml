@@ -10,26 +10,36 @@
 
     <TextView
         android:id="@+id/txtExpand"
-        android:layout_width="18dp"
+        android:layout_width="16dp"
         android:layout_height="match_parent"
         android:gravity="center"
         android:text="▸"
         android:textColor="@color/sura_text_secondary"
-        android:textSize="11sp" />
+        android:textSize="10sp" />
+
+    <TextView
+        android:id="@+id/txtNodeIcon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:gravity="center"
+        android:text="■"
+        android:textColor="@color/sura_accent"
+        android:textSize="10sp"
+        android:textStyle="bold" />
 
     <CheckBox
         android:id="@+id/chkActive"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
         android:buttonTint="@color/sura_accent"
-        android:scaleX="0.75"
-        android:scaleY="0.75" />
+        android:scaleX="0.72"
+        android:scaleY="0.72" />
 
     <TextView
         android:id="@+id/txtName"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="3dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"

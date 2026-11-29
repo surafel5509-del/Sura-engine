@@ -167,6 +167,12 @@ object SceneSerializer {
                 o.put("spriteSheetRows", c.spriteSheetRows)
                 o.put("spriteSheetCols", c.spriteSheetCols)
                 o.put("frameIndex", c.frameIndex)
+                o.put("filterMode", c.filterMode.name)
+                o.put("wrapMode", c.wrapMode.name)
+                o.put("tilingX", c.tilingX)
+                o.put("tilingY", c.tilingY)
+                o.put("offsetX", c.offsetX)
+                o.put("offsetY", c.offsetY)
             }
             is MeshRendererComponent -> {
                 o.put("primitiveType", c.primitiveType.name)
@@ -175,6 +181,9 @@ object SceneSerializer {
                 o.put("specularColor", encodeColor(c.specularColor))
                 o.put("shininess", c.shininess)
                 o.put("diffuseTexturePath", c.diffuseTexturePath)
+                o.put("filterMode", c.filterMode.name)
+                o.put("tilingX", c.tilingX)
+                o.put("tilingY", c.tilingY)
                 o.put("opacity", c.opacity)
                 o.put("castShadows", c.castShadows)
                 o.put("wireframe", c.wireframe)
@@ -325,6 +334,14 @@ object SceneSerializer {
                 spriteSheetRows = o.int("spriteSheetRows", 1).coerceAtLeast(1),
                 spriteSheetCols = o.int("spriteSheetCols", 1).coerceAtLeast(1),
                 frameIndex = o.int("frameIndex", 0).coerceAtLeast(0),
+                filterMode = runCatching { TextureFilterMode.valueOf(o.string("filterMode", "NEAREST")) }
+                    .getOrDefault(TextureFilterMode.NEAREST),
+                wrapMode = runCatching { TextureWrapMode.valueOf(o.string("wrapMode", "CLAMP")) }
+                    .getOrDefault(TextureWrapMode.CLAMP),
+                tilingX = o.float("tilingX", 1f).coerceAtLeast(0.05f),
+                tilingY = o.float("tilingY", 1f).coerceAtLeast(0.05f),
+                offsetX = o.float("offsetX", 0f),
+                offsetY = o.float("offsetY", 0f),
                 enabled = enabled,
             )
             MeshRendererComponent.TYPE_ID -> MeshRendererComponent(
@@ -335,6 +352,10 @@ object SceneSerializer {
                 specularColor = o.obj("specularColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#C8D2DE"),
                 shininess = o.float("shininess", 16f),
                 diffuseTexturePath = o.string("diffuseTexturePath"),
+                filterMode = runCatching { TextureFilterMode.valueOf(o.string("filterMode", "LINEAR")) }
+                    .getOrDefault(TextureFilterMode.LINEAR),
+                tilingX = o.float("tilingX", 1f).coerceAtLeast(0.05f),
+                tilingY = o.float("tilingY", 1f).coerceAtLeast(0.05f),
                 opacity = o.float("opacity", 1f),
                 castShadows = o.bool("castShadows", true),
                 wireframe = o.bool("wireframe", false),

@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Exact SURA ENGINE restrained dark charcoal palette -->
-    <color name="sura_bg_main">#202329</color>
-    <color name="sura_bg_panel">#292D34</color>
-    <color name="sura_bg_panel_secondary">#303640</color>
-    <color name="sura_border">#414750</color>
-    <color name="sura_text_primary">#E0E5EC</color>
-    <color name="sura_text_secondary">#AAB5C2</color>
-    <color name="sura_accent">#4A7AB5</color>
-    <color name="sura_accent_dim">#355680</color>
-    <color name="sura_success">#4E8C62</color>
-    <color name="sura_warning">#B5894A</color>
-    <color name="sura_error">#B55050</color>
-    <color name="sura_selection_row">#344760</color>
+    <!-- SURA ENGINE v2.0 Studio Dark Slate Palette (Godot / Unity Pro inspired) -->
+    <color name="sura_bg_main">#181C24</color>
+    <color name="sura_bg_chrome">#1E222B</color>
+    <color name="sura_bg_panel">#232833</color>
+    <color name="sura_bg_panel_secondary">#2B313F</color>
+    <color name="sura_bg_input">#1A1E26</color>
+    <color name="sura_border">#363E4F</color>
+    <color name="sura_border_subtle">#2D3443</color>
+    <color name="sura_text_primary">#E6ECF5</color>
+    <color name="sura_text_secondary">#99A6BA</color>
+    <color name="sura_accent">#2D7BE5</color>
+    <color name="sura_accent_dim">#224E8C</color>
+    <color name="sura_success">#3CCF65</color>
+    <color name="sura_warning">#E8B238</color>
+    <color name="sura_error">#EB4D4D</color>
+    <color name="sura_selection_row">#254A7C</color>
+    <color name="sura_axis_x">#EB4D4D</color>
+    <color name="sura_axis_y">#42C966</color>
+    <color name="sura_axis_z">#408CFF</color>
 </resources>

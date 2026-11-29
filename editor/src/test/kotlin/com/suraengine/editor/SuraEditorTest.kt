@@ -91,6 +91,39 @@ class SuraEditorTest {
 
             val axisCenter = ViewportHitTester.pickGizmo2D(ToolMode.MOVE, 3.05f, 2.02f, 3f, 2f, 1.5f, 0.4f)
             assertEquals(GizmoAxis.CENTER, axisCenter)
+
+            // Rotate ring hit test
+            val ringHit = ViewportHitTester.pickGizmo2D(ToolMode.ROTATE, 4.5f, 2.0f, 3f, 2f, 1.5f, 0.4f)
+            assertEquals(GizmoAxis.ROTATE_RING, ringHit)
+
+            // Scale X & Y handle hit tests
+            val scaleX = ViewportHitTester.pickGizmo2D(ToolMode.SCALE, 4.3f, 2.0f, 3f, 2f, 1.5f, 0.4f)
+            assertEquals(GizmoAxis.X, scaleX)
+
+            // Rect corner handle hit test (top-right corner at 3+1.0, 2+0.5)
+            val rectCorner = ViewportHitTester.pickGizmo2D(
+                ToolMode.RECT,
+                4.0f,
+                2.5f,
+                3f,
+                2f,
+                1.5f,
+                0.35f,
+                boxHalfW = 1.0f,
+                boxHalfH = 0.5f,
+            )
+            assertEquals(GizmoAxis.RECT_TR, rectCorner)
+
+            // 3D Move gizmo ray hit test
+            val ray3d = com.suraengine.core.math.Ray3(Vec3(1.2f, 0f, 5f), Vec3(0f, 0f, -1f))
+            val axis3dX = ViewportHitTester.pickGizmo3D(ToolMode.MOVE, ray3d, Vec3.ZERO, 1.8f, 0.35f)
+            assertEquals(GizmoAxis.X, axis3dX)
+
+            // Angle snapping & built-in asset spawning
+            assertEquals(45f, ViewportHitTester.snapAngle(41f, true, 15f), 0.01f)
+            val spawned = ws.spawnBuiltInAsset("knight_guard")
+            assertNotNull(spawned)
+            assertTrue(ws.assetDatabase!!.exists("Assets/Textures/Characters/knight_guard.png"))
         } finally {
             Files.walk(tmpRoot).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }

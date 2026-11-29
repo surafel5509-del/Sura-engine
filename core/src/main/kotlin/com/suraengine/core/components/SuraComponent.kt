@@ -43,6 +43,18 @@ enum class ColliderShape3D {
     SPHERE,
 }
 
+enum class TextureFilterMode {
+    NEAREST,
+    LINEAR,
+    MIPMAP_LINEAR,
+}
+
+enum class TextureWrapMode {
+    CLAMP,
+    REPEAT,
+    MIRRORED_REPEAT,
+}
+
 data class TileLayer(
     var name: String = "Ground",
     var visible: Boolean = true,
@@ -104,6 +116,12 @@ data class SpriteRendererComponent(
     var spriteSheetRows: Int = 1,
     var spriteSheetCols: Int = 1,
     var frameIndex: Int = 0,
+    var filterMode: TextureFilterMode = TextureFilterMode.NEAREST,
+    var wrapMode: TextureWrapMode = TextureWrapMode.CLAMP,
+    var tilingX: Float = 1f,
+    var tilingY: Float = 1f,
+    var offsetX: Float = 0f,
+    var offsetY: Float = 0f,
     override var enabled: Boolean = true,
 ) : SuraComponent() {
     override val typeId: String = TYPE_ID
@@ -122,6 +140,9 @@ data class MeshRendererComponent(
     var specularColor: ColorRgba = ColorRgba.fromHex("#C8D2DE"),
     var shininess: Float = 16f,
     var diffuseTexturePath: String = "",
+    var filterMode: TextureFilterMode = TextureFilterMode.LINEAR,
+    var tilingX: Float = 1f,
+    var tilingY: Float = 1f,
     var opacity: Float = 1f,
     var castShadows: Boolean = true,
     var wireframe: Boolean = false,

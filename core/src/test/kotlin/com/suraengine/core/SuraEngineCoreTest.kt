@@ -260,7 +260,15 @@ class SuraEngineCoreTest {
             pm.writeRecoverySnapshot(proj, scene)
             val recovered = pm.getLatestRecoverySnapshot(proj)
             assertNotNull(recovered)
-            assertEquals("MainScene", recovered!!.second.name)
+            assertEquals("SampleScene", recovered!!.second.name)
+
+            // Verify textured starter scene assets are installed with 0 missing references
+            assertTrue(db.exists("Assets/Textures/Characters/hero.png"))
+            assertTrue(db.exists("Assets/Textures/Terrain/terrain.png"))
+            assertTrue(db.exists("Assets/Textures/Props/coin.png"))
+            assertTrue(db.exists("Assets/Textures/Props/crate.png"))
+            assertTrue(db.exists("Assets/Textures/Environment/bg_sky_mountains.png"))
+            assertTrue(db.exists("Assets/Audio/jump.wav"))
 
             // Duplicate, Backup ZIP, Restore ZIP
             val (dupProj, _) = pm.duplicateProject(proj.rootDir, "AlphaClone")
@@ -274,11 +282,18 @@ class SuraEngineCoreTest {
             assertEquals("AlphaGame", restoredProj.config.name)
             assertNotNull(restoredScene.findByName("Player"))
 
-            // Settings serialization
-            val settings = EngineSettings().apply { graphics.targetFps = 90; layout.snapToGrid = true }
+            // Settings serialization (including v2.0 angleSnapDegrees & defaultPixelArtFilter)
+            val settings = EngineSettings().apply {
+                graphics.targetFps = 90
+                graphics.defaultPixelArtFilter = false
+                layout.snapToGrid = true
+                layout.angleSnapDegrees = 30f
+            }
             val parsedSettings = EngineSettingsSerializer.fromJson(EngineSettingsSerializer.toJson(settings))
             assertEquals(90, parsedSettings.graphics.targetFps)
+            assertFalse(parsedSettings.graphics.defaultPixelArtFilter)
             assertTrue(parsedSettings.layout.snapToGrid)
+            assertEquals(30f, parsedSettings.layout.angleSnapDegrees, 0.01f)
 
             // Undo/Redo commands
             val undo = UndoRedoManager()
@@ -297,5 +312,73 @@ class SuraEngineCoreTest {
         } finally {
             Files.walk(tmpRoot).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
+    }
+
+    @Test
+    fun testBuiltInAssetPackGeneratorAndTextureFilterSerialization() {
+        val catalog = com.suraengine.core.assets.BuiltInAssetPackGenerator.catalog
+        assertTrue("Expected large studio asset catalog (>=40)", catalog.size >= 40)
+        assertEquals(8, catalog.map { it.group }.toSet().size)
+
+        // Verify valid PNG magic header on pixel-art sprites
+        val heroBytes = com.suraengine.core.assets.BuiltInAssetPackGenerator.generateBytes("hero")
+        assertNotNull(heroBytes)
+        assertTrue(heroBytes!!.size > 100)
+        assertEquals(0x89.toByte(), heroBytes[0])
+        assertEquals('P'.code.toByte(), heroBytes[1])
+        assertEquals('N'.code.toByte(), heroBytes[2])
+        assertEquals('G'.code.toByte(), heroBytes[3])
+
+        // Verify valid RIFF/WAVE header on generated SFX
+        val jumpWav = com.suraengine.core.assets.BuiltInAssetPackGenerator.generateBytes("sfx_jump")
+        assertNotNull(jumpWav)
+        assertEquals('R'.code.toByte(), jumpWav!![0])
+        assertEquals('I'.code.toByte(), jumpWav[1])
+        assertEquals('F'.code.toByte(), jumpWav[2])
+        assertEquals('F'.code.toByte(), jumpWav[3])
+
+        // Verify valid Wavefront OBJ on 3D models
+        val crateObj = com.suraengine.core.assets.BuiltInAssetPackGenerator.generateBytes("model_crate")
+        assertNotNull(crateObj)
+        val objText = String(crateObj!!, java.nio.charset.StandardCharsets.UTF_8)
+        assertTrue(objText.contains("v "))
+        assertTrue(objText.contains("f "))
+
+        // Verify installAllAssets installs every entry on disk
+        val tmpRoot = Files.createTempDirectory("sura-pack-test-")
+        try {
+            val installed = com.suraengine.core.assets.BuiltInAssetPackGenerator.installAllAssets(tmpRoot)
+            assertEquals(catalog.size, installed)
+            for (entry in catalog) {
+                assertTrue("Missing built-in file: ${entry.relativePath}", Files.exists(tmpRoot.resolve(entry.relativePath)))
+            }
+        } finally {
+            Files.walk(tmpRoot).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+        }
+
+        // Verify new TextureFilterMode / TextureWrapMode / UV tiling & offset serialization round-trip
+        val s = Scene(name = "TextureRoundTrip")
+        s.createObject(
+            name = "TiledGround",
+            components = listOf(
+                SpriteRendererComponent(
+                    textureAssetPath = "Assets/Textures/Terrain/terrain.png",
+                    filterMode = TextureFilterMode.MIPMAP_LINEAR,
+                    wrapMode = TextureWrapMode.REPEAT,
+                    tilingX = 6f,
+                    tilingY = 2f,
+                    offsetX = 0.25f,
+                    offsetY = 0.5f,
+                ),
+            ),
+        )
+        val restored = SceneSerializer.fromJson(SceneSerializer.toJson(s))
+        val sr = restored.findByName("TiledGround")!!.getComponent<SpriteRendererComponent>()!!
+        assertEquals(TextureFilterMode.MIPMAP_LINEAR, sr.filterMode)
+        assertEquals(TextureWrapMode.REPEAT, sr.wrapMode)
+        assertEquals(6f, sr.tilingX, 0.001f)
+        assertEquals(2f, sr.tilingY, 0.001f)
+        assertEquals(0.25f, sr.offsetX, 0.001f)
+        assertEquals(0.5f, sr.offsetY, 0.001f)
     }
 }

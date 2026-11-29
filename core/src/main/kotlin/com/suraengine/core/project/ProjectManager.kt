@@ -4,6 +4,7 @@ import com.suraengine.core.animation.AnimationClip
 import com.suraengine.core.animation.AnimationSerializer
 import com.suraengine.core.animation.InterpolationMode
 import com.suraengine.core.animation.TrackTargetProperty
+import com.suraengine.core.assets.BuiltInAssetPackGenerator
 import com.suraengine.core.components.*
 import com.suraengine.core.engine.DimensionMode
 import com.suraengine.core.math.ColorRgba
@@ -40,7 +41,7 @@ data class ProjectConfig(
     var versionName: String = "1.0.0",
     var versionCode: Int = 1,
     var schemaVersion: Int = CURRENT_SCHEMA_VERSION,
-    var engineVersion: String = "1.0.0",
+    var engineVersion: String = "2.0.0",
     var defaultDimensionMode: DimensionMode = DimensionMode.MODE_2D,
     var startupScenePath: String = "Scenes/MainScene.surascene.json",
     var orientation: String = "landscape",
@@ -198,6 +199,9 @@ class ProjectManager(private val workspaceRoot: Path) {
         val projFile = projectDir.resolve(ProjectDirectoryLayout.PROJECT_FILE)
         require(Files.exists(projFile)) { "Missing ${ProjectDirectoryLayout.PROJECT_FILE} in $projectDir" }
         ensureDirectoryLayout(projectDir)
+        if (!Files.exists(projectDir.resolve("Assets/Textures/Characters/hero.png"))) {
+            BuiltInAssetPackGenerator.installStarterPack(projectDir)
+        }
         val config = ProjectSerializer.fromJson(String(Files.readAllBytes(projFile), StandardCharsets.UTF_8))
         val project = SuraProject(projectDir, config, config.startupScenePath)
         val sceneFile = project.resolve(config.startupScenePath)
@@ -415,7 +419,10 @@ class ProjectManager(private val workspaceRoot: Path) {
     }
 
     private fun populateTemplate(project: SuraProject, template: ProjectTemplate): Scene {
-        val scene = Scene(name = "MainScene", dimensionMode = template.defaultMode)
+        // Install built-in high-resolution pixel art, terrain, props, 3D models & WAV SFX starter pack
+        BuiltInAssetPackGenerator.installStarterPack(project.rootDir)
+
+        val scene = Scene(name = "SampleScene", dimensionMode = template.defaultMode)
         when (template) {
             ProjectTemplate.EMPTY_2D -> {
                 scene.createObject(
@@ -426,10 +433,25 @@ class ProjectManager(private val workspaceRoot: Path) {
             }
             ProjectTemplate.PLATFORMER_2D -> {
                 scene.gravity2D = Vec2(0f, -18f)
+                scene.clearColor = ColorRgba.fromHex("#3B8EEB")
+
                 scene.createObject(
                     name = "Main Camera",
-                    position = Vec3(0f, 1f, 10f),
-                    components = listOf(CameraComponent(projection = CameraProjection.ORTHOGRAPHIC, orthographicSize = 9f)),
+                    position = Vec3(0.5f, 0.4f, 10f),
+                    components = listOf(
+                        CameraComponent(
+                            projection = CameraProjection.ORTHOGRAPHIC,
+                            orthographicSize = 8.4f,
+                            clearColor = ColorRgba.fromHex("#3B8EEB"),
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Directional Light",
+                    position = Vec3(2f, 6f, 2f),
+                    components = listOf(
+                        LightComponent(lightType = LightType.DIRECTIONAL, color = ColorRgba.fromHex("#FFF6E5"), intensity = 1.0f),
+                    ),
                 )
                 val scriptPath = "Scripts/PlatformerController.java"
                 atomicWrite(project.resolve(scriptPath), ScriptTemplates.platformerController("PlatformerController"))
@@ -437,46 +459,203 @@ class ProjectManager(private val workspaceRoot: Path) {
                 val idleClip = AnimationClip(name = "PlayerPulse", durationSeconds = 1.0f, loop = true).apply {
                     getOrCreateTrack(TrackTargetProperty.SCALE_Y).apply {
                         upsertKeyframe(0.0f, 1.0f, InterpolationMode.EASE_IN_OUT)
-                        upsertKeyframe(0.5f, 1.06f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.5f, 1.04f, InterpolationMode.EASE_IN_OUT)
                         upsertKeyframe(1.0f, 1.0f, InterpolationMode.EASE_IN_OUT)
                     }
                 }
                 val animPath = "Assets/Animations/PlayerPulse.suraanim.json"
                 atomicWrite(project.resolve(animPath), AnimationSerializer.toJson(idleClip))
 
+                // Scenic parallax backdrop
+                scene.createObject(
+                    name = "Background",
+                    position = Vec3(0.5f, 0.5f, 0f),
+                    components = listOf(
+                        ParallaxComponent(
+                            textureAssetPath = "Assets/Textures/Environment/bg_sky_mountains.png",
+                            scrollFactorX = 0.25f,
+                            scrollFactorY = 0.1f,
+                            repeatX = true,
+                            sortingOrder = -30,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Cloud_Left",
+                    position = Vec3(-5.2f, 2.9f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Environment/cloud.png",
+                            width = 2.8f,
+                            height = 1.15f,
+                            sortingOrder = -20,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Cloud_Right",
+                    position = Vec3(3.6f, 3.1f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Environment/cloud.png",
+                            width = 2.5f,
+                            height = 1.05f,
+                            sortingOrder = -20,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "OakTree",
+                    position = Vec3(-4.6f, 0.15f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Environment/tree_oak.png",
+                            width = 3.2f,
+                            height = 3.7f,
+                            sortingOrder = -5,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Bush_Decor",
+                    position = Vec3(-2.8f, -1.25f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Environment/bush.png",
+                            width = 1.4f,
+                            height = 0.85f,
+                            sortingOrder = -4,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+
+                // Stepped lush grass-topped terrain
+                scene.createObject(
+                    name = "Ground",
+                    position = Vec3(-2.4f, -2.8f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Terrain/terrain.png",
+                            width = 10.0f,
+                            height = 2.4f,
+                            sortingOrder = 0,
+                            filterMode = TextureFilterMode.NEAREST,
+                            wrapMode = TextureWrapMode.REPEAT,
+                            tilingX = 5.0f,
+                            tilingY = 1.0f,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.STATIC),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(10.0f, 2.4f)),
+                    ),
+                ).also { it.tag = "Ground" }
+
+                scene.createObject(
+                    name = "Ground_Lower",
+                    position = Vec3(6.6f, -3.2f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Terrain/terrain.png",
+                            width = 8.0f,
+                            height = 2.0f,
+                            sortingOrder = 0,
+                            filterMode = TextureFilterMode.NEAREST,
+                            wrapMode = TextureWrapMode.REPEAT,
+                            tilingX = 4.0f,
+                            tilingY = 1.0f,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.STATIC),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(8.0f, 2.0f)),
+                    ),
+                ).also { it.tag = "Ground" }
+
+                scene.createObject(
+                    name = "FloatingPlatform",
+                    position = Vec3(5.0f, 1.05f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Terrain/platform_float.png",
+                            width = 3.5f,
+                            height = 1.05f,
+                            sortingOrder = 1,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.STATIC),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(3.3f, 0.85f)),
+                    ),
+                ).also { it.tag = "Ground" }
+
+                // Hero Player with pixel-art sprite, Box2D physics, audio, animation & script
                 scene.createObject(
                     name = "Player",
-                    position = Vec3(0f, 2f, 0f),
+                    position = Vec3(-1.1f, -0.55f, 0f),
                     components = listOf(
-                        SpriteRendererComponent(color = ColorRgba.MUTED_BLUE, width = 1f, height = 1.4f, sortingOrder = 5),
-                        Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC, fixedRotation = true),
-                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(1f, 1.4f)),
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Characters/hero.png",
+                            width = 1.35f,
+                            height = 1.55f,
+                            sortingOrder = 10,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC, mass = 1.0f, gravityScale = 1.0f, fixedRotation = true),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(0.88f, 1.42f)),
+                        AudioSourceComponent(audioAssetPath = "Assets/Audio/jump.wav", volume = 0.8f),
                         AnimatorComponent(animationClipPath = animPath, defaultClipName = "PlayerPulse"),
                         ScriptComponent(scriptAssetPath = scriptPath, className = "PlatformerController"),
                     ),
-                )
+                ).also { it.tag = "Player" }
+
+                // Row of 3 gleaming gold coins
+                for (i in 0 until 3) {
+                    scene.createObject(
+                        name = "Coin_${i + 1}",
+                        position = Vec3(2.2f + i * 0.92f, 0.15f, 0f),
+                        components = listOf(
+                            SpriteRendererComponent(
+                                textureAssetPath = "Assets/Textures/Props/coin.png",
+                                width = 0.72f,
+                                height = 0.72f,
+                                sortingOrder = 6,
+                                filterMode = TextureFilterMode.NEAREST,
+                            ),
+                            Collider2DComponent(shape = ColliderShape2D.CIRCLE, radius = 0.35f, isSensor = true),
+                            AudioSourceComponent(audioAssetPath = "Assets/Audio/coin.wav", volume = 0.75f),
+                        ),
+                    ).also { it.tag = "Collectible" }
+                }
+
+                // Pushable wooden physics crate
                 scene.createObject(
-                    name = "Ground",
-                    position = Vec3(0f, -2.5f, 0f),
+                    name = "WoodenCrate",
+                    position = Vec3(4.25f, -1.6f, 0f),
                     components = listOf(
-                        SpriteRendererComponent(color = ColorRgba.fromHex("#3D4552"), width = 16f, height = 1.2f),
-                        Rigidbody2DComponent(bodyType = PhysicsBodyType.STATIC),
-                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(16f, 1.2f)),
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Props/crate.png",
+                            width = 1.15f,
+                            height = 1.15f,
+                            sortingOrder = 5,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC, mass = 1.5f, linearDamping = 0.35f),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(1.12f, 1.12f), friction = 0.55f),
                     ),
-                )
-                scene.createObject(
-                    name = "Platform_Right",
-                    position = Vec3(4.5f, 0.2f, 0f),
-                    components = listOf(
-                        SpriteRendererComponent(color = ColorRgba.fromHex("#4D596B"), width = 4f, height = 0.6f),
-                        Rigidbody2DComponent(bodyType = PhysicsBodyType.STATIC),
-                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(4f, 0.6f)),
-                    ),
-                )
+                ).also { it.tag = "Prop" }
+
                 scene.createObject(
                     name = "SparkEmitter",
-                    position = Vec3(4.5f, 0.9f, 0f),
-                    components = listOf(ParticleEmitterComponent(maxParticles = 40, emissionRate = 12f)),
+                    position = Vec3(3.1f, 0.35f, 0f),
+                    components = listOf(
+                        ParticleEmitterComponent(
+                            maxParticles = 32,
+                            emissionRate = 8f,
+                            textureAssetPath = "Assets/Textures/VFX/particle_star.png",
+                            startSize = 0.24f,
+                            endSize = 0.04f,
+                        ),
+                    ),
                 )
             }
             ProjectTemplate.TOP_DOWN_2D -> {
@@ -489,10 +668,16 @@ class ProjectManager(private val workspaceRoot: Path) {
                 val scriptPath = "Scripts/TopDownController.java"
                 atomicWrite(project.resolve(scriptPath), ScriptTemplates.topDownController("TopDownController"))
 
-                val tileMap = TileMapComponent(columns = 12, rows = 8)
+                val tileMap = TileMapComponent(
+                    columns = 12,
+                    rows = 8,
+                    tilesetAssetPath = "Assets/Textures/Terrain/tileset_platformer.png",
+                    tilesetCols = 4,
+                    tilesetRows = 4,
+                )
                 for (x in -6..5) {
                     for (y in -4..3) {
-                        val tile = if (x == -6 || x == 5 || y == -4 || y == 3) 1 else 0
+                        val tile = if (x == -6 || x == 5 || y == -4 || y == 3) 1 else 2
                         tileMap.layers[0].setTile(x, y, tile)
                     }
                 }
@@ -501,11 +686,43 @@ class ProjectManager(private val workspaceRoot: Path) {
                     name = "Explorer",
                     position = Vec3(0f, 0f, 0f),
                     components = listOf(
-                        SpriteRendererComponent(color = ColorRgba.SUBTLE_GREEN, width = 0.9f, height = 0.9f, sortingOrder = 5),
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Characters/hero.png",
+                            width = 1.1f,
+                            height = 1.25f,
+                            sortingOrder = 5,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
                         Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC, gravityScale = 0f, linearDamping = 4f),
                         Collider2DComponent(shape = ColliderShape2D.CIRCLE, radius = 0.45f),
                         LightComponent(lightType = LightType.LIGHT_2D_RADIAL, color = ColorRgba.fromHex("#FFE9B8"), intensity = 0.9f, range = 5.5f),
                         ScriptComponent(scriptAssetPath = scriptPath, className = "TopDownController"),
+                    ),
+                )
+                scene.createObject(
+                    name = "TreasureChest",
+                    position = Vec3(2.8f, 1.2f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Props/chest.png",
+                            width = 1.2f,
+                            height = 0.9f,
+                            sortingOrder = 4,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "SlimeEnemy",
+                    position = Vec3(-2.5f, -1.0f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Characters/slime_enemy.png",
+                            width = 1.0f,
+                            height = 0.85f,
+                            sortingOrder = 4,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
                     ),
                 )
             }
@@ -532,7 +749,11 @@ class ProjectManager(private val workspaceRoot: Path) {
                     position = Vec3(0f, 0f, 0f),
                     components = listOf(
                         TransformComponent(position = Vec3(0f, -0.5f, 0f), scale = Vec3(14f, 0.2f, 14f)),
-                        MeshRendererComponent(primitiveType = PrimitiveMeshType.BOX, diffuseColor = ColorRgba.fromHex("#373D47")),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            diffuseColor = ColorRgba.WHITE,
+                            diffuseTexturePath = "Assets/Textures/Materials3D/mat_checker.png",
+                        ),
                         Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(1f, 1f, 1f)),
                     ),
                 )
@@ -540,9 +761,25 @@ class ProjectManager(private val workspaceRoot: Path) {
                     name = "Hero Cube",
                     position = Vec3(0f, 1.2f, 0f),
                     components = listOf(
-                        MeshRendererComponent(primitiveType = PrimitiveMeshType.BOX, diffuseColor = ColorRgba.MUTED_BLUE),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            diffuseColor = ColorRgba.WHITE,
+                            diffuseTexturePath = "Assets/Textures/Materials3D/mat_metal_grid.png",
+                        ),
                         Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(1f, 1f, 1f)),
                         ScriptComponent(scriptAssetPath = scriptPath, className = "AutoRotator3D"),
+                    ),
+                )
+                scene.createObject(
+                    name = "Temple Pillar",
+                    position = Vec3(-3.2f, 0.0f, -1.8f),
+                    components = listOf(
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = "Assets/Models/pillar.obj",
+                            diffuseColor = ColorRgba.fromHex("#C8CFD9"),
+                        ),
+                        Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(1f, 2.2f, 1f)),
                     ),
                 )
                 scene.createObject(

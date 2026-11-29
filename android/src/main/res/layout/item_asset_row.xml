@@ -2,21 +2,31 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/assetRowRoot"
     android:layout_width="match_parent"
-    android:layout_height="30dp"
+    android:layout_height="38dp"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="6dp">
 
+    <ImageView
+        android:id="@+id/imgAssetThumb"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/bg_thumb_frame"
+        android:contentDescription="Asset preview"
+        android:padding="2dp"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/txtAssetTypeTag"
-        android:layout_width="42dp"
-        android:layout_height="18dp"
-        android:background="@drawable/bg_secondary_panel"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/bg_thumb_frame"
         android:gravity="center"
         android:text="IMG"
         android:textColor="@color/sura_accent"
-        android:textSize="9sp"
+        android:textSize="8sp"
         android:textStyle="bold" />
 
     <LinearLayout

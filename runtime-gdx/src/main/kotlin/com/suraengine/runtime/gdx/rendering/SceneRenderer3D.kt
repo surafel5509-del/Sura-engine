@@ -5,8 +5,8 @@ import com.badlogic.gdx.graphics.Camera
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g3d.Environment
-import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.ModelBatch
+import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute
@@ -22,21 +22,23 @@ import com.suraengine.core.components.LightComponent
 import com.suraengine.core.components.LightType
 import com.suraengine.core.components.MeshRendererComponent
 import com.suraengine.core.components.PrimitiveMeshType
+import com.suraengine.core.components.TextureWrapMode
 import com.suraengine.core.engine.EngineMode
 import com.suraengine.core.physics.Collision3DSystem
 import com.suraengine.core.scene.Scene
+import com.suraengine.editor.viewport.GizmoAxis
 import com.suraengine.editor.viewport.ToolMode
 import com.suraengine.runtime.gdx.assets.GdxAssetCache
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Real libGDX G3D 3D Scene Renderer.
- * Supported verified features:
- * - Procedural primitives (Box, Sphere, Cylinder, Cone, Plane)
- * - Imported .obj, .g3dj, and .g3db 3D models via GdxAssetCache
- * - Diffuse/Specular/Shininess/Texture/Opacity materials
- * - Ambient, Directional, Point, and Spot lighting (libGDX G3D Environment)
- * - Skeletal/Node animations for G3DJ/G3DB models via AnimationController
- * - XZ ground grid, 3D selection bounds, and 3D XYZ gizmo handles
+ * Real libGDX G3D 3D Scene Renderer supporting:
+ * - Procedural primitives & imported OBJ / G3DJ / G3DB 3D models
+ * - Textured Diffuse/Specular/Shininess/Opacity materials with Filter/Wrap control
+ * - Ambient, Directional, Point, and Spot lighting
+ * - Full 3D Move (X/Y/Z arrows), Rotate (3 orthogonal 3D rings X/Y/Z), and Scale (X/Y/Z cube tips) gizmos
  */
 class SceneRenderer3D(
     private val assetCache: GdxAssetCache,
@@ -60,8 +62,10 @@ class SceneRenderer3D(
         scene: Scene,
         camera: Camera,
         mode: EngineMode,
+        showEditorOverlays: Boolean,
         selectedIds: Set<String>,
         activeTool: ToolMode,
+        activeGizmoAxis: GizmoAxis,
         showGrid: Boolean,
         debugBounds: Boolean,
         deltaSeconds: Float,
@@ -69,15 +73,12 @@ class SceneRenderer3D(
         lastDrawCalls = 0
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
 
-        // 1. Rebuild Environment lighting from Scene lights
         rebuildEnvironment(scene)
 
-        // 2. Render 3D Ground Grid & World Axes in Edit mode
-        if (mode == EngineMode.EDIT && showGrid) {
+        if (mode == EngineMode.EDIT && showEditorOverlays && showGrid) {
             renderGrid3D(camera)
         }
 
-        // 3. Render MeshRenderer3D instances via ModelBatch
         modelBatch.begin(camera)
         val activeIds = HashSet<String>()
         for (go in scene.objects.values) {
@@ -109,7 +110,6 @@ class SceneRenderer3D(
                 CachedInstance(modelKey, inst, anim).also { instanceCache[go.id] = it }
             }
 
-            // Apply World Transform
             val wt = scene.getWorldTransform(go.id)
             cached.instance.transform.idt()
                 .translate(wt.position.x, wt.position.y, wt.position.z)
@@ -118,10 +118,8 @@ class SceneRenderer3D(
                 .rotate(Vector3.Z, wt.rotationEuler.z)
                 .scale(wt.scale.x, wt.scale.y, wt.scale.z)
 
-            // Apply Material attributes
             applyMaterial(cached.instance, mesh)
 
-            // Update G3D AnimationController if model contains skeletal/node animation
             if (mode == EngineMode.PLAY) {
                 cached.animController?.update(deltaSeconds)
             }
@@ -131,12 +129,10 @@ class SceneRenderer3D(
         }
         modelBatch.end()
 
-        // Evict deleted object instances
         instanceCache.keys.retainAll(activeIds)
 
-        // 4. Selection bounding boxes & 3D Transform Gizmos
-        if (mode == EngineMode.EDIT || debugBounds) {
-            render3DOverlays(scene, camera, selectedIds, activeTool, debugBounds)
+        if ((mode == EngineMode.EDIT && showEditorOverlays) || debugBounds) {
+            render3DOverlays(scene, camera, selectedIds, activeTool, activeGizmoAxis, debugBounds)
         }
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
     }
@@ -209,18 +205,26 @@ class SceneRenderer3D(
             }
         }
         if (!addedAnyLight) {
-            environment.add(DirectionalLight().set(0.85f, 0.85f, 0.88f, -0.5f, -0.9f, -0.4f))
+            environment.add(DirectionalLight().set(0.88f, 0.88f, 0.92f, -0.5f, -0.9f, -0.4f))
         }
     }
 
     private fun applyMaterial(instance: ModelInstance, mesh: MeshRendererComponent) {
-        val tex = if (mesh.diffuseTexturePath.isNotBlank()) assetCache.getTexture(mesh.diffuseTexturePath) else null
+        val tex = if (mesh.diffuseTexturePath.isNotBlank()) {
+            assetCache.getTexture(mesh.diffuseTexturePath, mesh.filterMode, TextureWrapMode.REPEAT)
+        } else {
+            null
+        }
         for (mat in instance.materials) {
             mat.set(ColorAttribute.createDiffuse(mesh.diffuseColor.r, mesh.diffuseColor.g, mesh.diffuseColor.b, 1f))
             mat.set(ColorAttribute.createSpecular(mesh.specularColor.r, mesh.specularColor.g, mesh.specularColor.b, 1f))
             mat.set(FloatAttribute.createShininess(mesh.shininess.coerceIn(1f, 128f)))
             if (tex != null) {
-                mat.set(TextureAttribute.createDiffuse(tex))
+                val ta = TextureAttribute.createDiffuse(tex).apply {
+                    scaleU = mesh.tilingX.coerceAtLeast(0.05f)
+                    scaleV = mesh.tilingY.coerceAtLeast(0.05f)
+                }
+                mat.set(ta)
             } else {
                 mat.remove(TextureAttribute.Diffuse)
             }
@@ -239,14 +243,13 @@ class SceneRenderer3D(
         for (i in -half..half) {
             val f = i.toFloat()
             val major = i % 4 == 0
-            shapes.setColor(if (major) 0.27f else 0.19f, if (major) 0.30f else 0.21f, if (major) 0.35f else 0.25f, 1f)
+            shapes.setColor(if (major) 0.30f else 0.20f, if (major) 0.34f else 0.22f, if (major) 0.40f else 0.27f, 1f)
             shapes.line(f, 0f, -half.toFloat(), f, 0f, half.toFloat())
             shapes.line(-half.toFloat(), 0f, f, half.toFloat(), 0f, f)
         }
-        // World XYZ axes
-        shapes.setColor(0.76f, 0.32f, 0.32f, 1f); shapes.line(0f, 0.01f, 0f, 4f, 0.01f, 0f)
-        shapes.setColor(0.32f, 0.68f, 0.43f, 1f); shapes.line(0f, 0f, 0f, 0f, 4f, 0f)
-        shapes.setColor(0.31f, 0.50f, 0.74f, 1f); shapes.line(0f, 0.01f, 0f, 0f, 0.01f, 4f)
+        shapes.setColor(0.85f, 0.32f, 0.32f, 1f); shapes.line(0f, 0.01f, 0f, 4f, 0.01f, 0f)
+        shapes.setColor(0.32f, 0.78f, 0.44f, 1f); shapes.line(0f, 0f, 0f, 0f, 4f, 0f)
+        shapes.setColor(0.32f, 0.56f, 0.88f, 1f); shapes.line(0f, 0.01f, 0f, 0f, 0.01f, 4f)
         shapes.end()
         lastDrawCalls++
     }
@@ -256,6 +259,7 @@ class SceneRenderer3D(
         camera: Camera,
         selectedIds: Set<String>,
         tool: ToolMode,
+        activeAxis: GizmoAxis,
         debugBounds: Boolean,
     ) {
         shapes.projectionMatrix = camera.combined
@@ -265,8 +269,8 @@ class SceneRenderer3D(
             val isSelected = selectedIds.contains(go.id)
             if (!isSelected && !debugBounds) continue
             val bounds = Collision3DSystem.computeWorldBounds(scene, go)
-            if (isSelected) shapes.setColor(0.29f, 0.48f, 0.71f, 1f)
-            else shapes.setColor(0.31f, 0.55f, 0.38f, 0.7f)
+            if (isSelected) shapes.setColor(0.32f, 0.72f, 1.0f, 1f)
+            else shapes.setColor(0.31f, 0.65f, 0.42f, 0.7f)
             shapes.box(
                 bounds.min.x,
                 bounds.min.y,
@@ -276,19 +280,84 @@ class SceneRenderer3D(
                 bounds.max.z - bounds.min.z,
             )
         }
+        shapes.end()
 
-        // Primary 3D XYZ gizmo
-        val primary = selectedIds.lastOrNull()?.let { scene.getObject(it) }
-        if (primary != null && tool != ToolMode.SELECT) {
-            val wt = scene.getWorldTransform(primary.id)
-            val p = wt.position
-            val len = 1.8f
-            shapes.setColor(0.84f, 0.32f, 0.32f, 1f); shapes.line(p.x, p.y, p.z, p.x + len, p.y, p.z)
-            shapes.setColor(0.33f, 0.74f, 0.44f, 1f); shapes.line(p.x, p.y, p.z, p.x, p.y + len, p.z)
-            shapes.setColor(0.31f, 0.52f, 0.78f, 1f); shapes.line(p.x, p.y, p.z, p.x, p.y, p.z + len)
+        val primary = selectedIds.lastOrNull()?.let { scene.getObject(it) } ?: return
+        if (tool == ToolMode.SELECT || tool == ToolMode.TILE_PAINT || tool == ToolMode.TILE_ERASE) {
+            lastDrawCalls++
+            return
+        }
+
+        // Draw 3D gizmos on top of geometry so handles are always visible
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
+        val wt = scene.getWorldTransform(primary.id)
+        val p = wt.position
+        val distToCam = camera.position.dst(p.x, p.y, p.z).coerceIn(3f, 60f)
+        val len = distToCam * 0.19f
+        val tip = len * 0.14f
+
+        shapes.begin(ShapeRenderer.ShapeType.Line)
+        when (tool) {
+            ToolMode.MOVE, ToolMode.SCALE -> {
+                // X axis (Red)
+                if (activeAxis == GizmoAxis.X) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.95f, 0.31f, 0.31f, 1f)
+                shapes.line(p.x, p.y, p.z, p.x + len, p.y, p.z)
+                shapes.box(p.x + len - tip * 0.5f, p.y - tip * 0.5f, p.z + tip * 0.5f, tip, tip, tip)
+
+                // Y axis (Green)
+                if (activeAxis == GizmoAxis.Y) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.28f, 0.85f, 0.44f, 1f)
+                shapes.line(p.x, p.y, p.z, p.x, p.y + len, p.z)
+                shapes.box(p.x - tip * 0.5f, p.y + len - tip * 0.5f, p.z + tip * 0.5f, tip, tip, tip)
+
+                // Z axis (Blue)
+                if (activeAxis == GizmoAxis.Z) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.31f, 0.62f, 0.98f, 1f)
+                shapes.line(p.x, p.y, p.z, p.x, p.y, p.z + len)
+                shapes.box(p.x - tip * 0.5f, p.y - tip * 0.5f, p.z + len + tip * 0.5f, tip, tip, tip)
+
+                // Center cube
+                if (activeAxis == GizmoAxis.CENTER) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.95f, 0.97f, 1.0f, 1f)
+                shapes.box(p.x - tip * 0.55f, p.y - tip * 0.55f, p.z + tip * 0.55f, tip * 1.1f, tip * 1.1f, tip * 1.1f)
+            }
+            ToolMode.ROTATE -> {
+                val segs = 48
+                // X-axis ring (in YZ plane - Red)
+                if (activeAxis == GizmoAxis.ROTATE_X) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.95f, 0.31f, 0.31f, 1f)
+                drawRing3D(p.x, p.y, p.z, len, segs, plane = 0)
+
+                // Y-axis ring (in XZ plane - Green)
+                if (activeAxis == GizmoAxis.ROTATE_Y) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.28f, 0.85f, 0.44f, 1f)
+                drawRing3D(p.x, p.y, p.z, len, segs, plane = 1)
+
+                // Z-axis ring (in XY plane - Blue)
+                if (activeAxis == GizmoAxis.ROTATE_Z) shapes.setColor(1.0f, 0.84f, 0.25f, 1f)
+                else shapes.setColor(0.31f, 0.62f, 0.98f, 1f)
+                drawRing3D(p.x, p.y, p.z, len, segs, plane = 2)
+            }
+            else -> Unit
         }
         shapes.end()
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
         lastDrawCalls++
+    }
+
+    private fun drawRing3D(cx: Float, cy: Float, cz: Float, r: Float, segs: Int, plane: Int) {
+        var prevX = 0f; var prevY = 0f; var prevZ = 0f
+        for (i in 0..segs) {
+            val a = (i.toDouble() / segs) * 2.0 * PI
+            val ca = cos(a).toFloat() * r
+            val sa = sin(a).toFloat() * r
+            val x = when (plane) { 0 -> cx; 1 -> cx + ca; else -> cx + ca }
+            val y = when (plane) { 0 -> cy + ca; 1 -> cy; else -> cy + sa }
+            val z = when (plane) { 0 -> cz + sa; 1 -> cz + sa; else -> cz }
+            if (i > 0) shapes.line(prevX, prevY, prevZ, x, y, z)
+            prevX = x; prevY = y; prevZ = z
+        }
     }
 
     override fun dispose() {

@@ -12,6 +12,7 @@ import com.badlogic.gdx.input.GestureDetector
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.math.Vector3
 import com.suraengine.core.components.CameraComponent
+import com.suraengine.core.components.SpriteRendererComponent
 import com.suraengine.core.components.TileMapComponent
 import com.suraengine.core.engine.*
 import com.suraengine.core.input.InputSnapshot
@@ -25,6 +26,7 @@ import com.suraengine.editor.console.LogCategory
 import com.suraengine.editor.viewport.GizmoAxis
 import com.suraengine.editor.viewport.ToolMode
 import com.suraengine.editor.viewport.ViewportHitTester
+import com.suraengine.editor.viewport.ViewportTab
 import com.suraengine.editor.workspace.EditorWorkspace
 import com.suraengine.runtime.gdx.assets.GdxAssetCache
 import com.suraengine.runtime.gdx.audio.GdxAudioEngine
@@ -34,20 +36,23 @@ import com.suraengine.runtime.gdx.physics.Box2DPhysicsWorld
 import com.suraengine.runtime.gdx.rendering.Scene2DHudOverlay
 import com.suraengine.runtime.gdx.rendering.SceneRenderer2D
 import com.suraengine.runtime.gdx.rendering.SceneRenderer3D
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Primary libGDX ApplicationAdapter running inside AndroidFragmentApplication.
- * Drives both the interactive 2D/3D visual Scene Viewport (EDIT mode) and the
- * real Box2D + Ashley ECS + Scripted libGDX game runtime (PLAY mode).
+ * Drives the interactive 2D/3D visual Scene Viewport (with full Move/Rotate/Scale/Rect gizmos),
+ * Game Camera preview tab, and real Box2D + Ashley ECS + Scripted libGDX Play Mode runtime.
  */
 class SuraGdxApplication(
     private val workspace: EditorWorkspace,
     private val onLongPressObject: (String, Float, Float) -> Unit = { _, _, _ -> },
     private val onStatsUpdated: (DebugStats) -> Unit = {},
+    private val onTransformLiveUpdated: () -> Unit = {},
 ) : ApplicationAdapter() {
 
     private lateinit var assetCache: GdxAssetCache
@@ -63,18 +68,29 @@ class SuraGdxApplication(
     private val inputSnapshot = InputSnapshot()
     private val engineClock = EngineClock()
 
+    // Initialized inside create() AFTER GdxNativesLoader.load() loads libgdx.so
     private lateinit var camera2D: OrthographicCamera
     private lateinit var camera3D: PerspectiveCamera
 
     @Volatile
     private var created: Boolean = false
 
+    // Active gizmo manipulation state
     private var activeGizmoAxis: GizmoAxis = GizmoAxis.NONE
     private var draggingObjectId: String? = null
     private var dragStartPos: Vec3 = Vec3.ZERO
     private var dragStartRot: Vec3 = Vec3.ZERO
     private var dragStartScale: Vec3 = Vec3.ONE
     private var dragStartWorld2D: Vec2 = Vec2.ZERO
+    private var dragStartAngleDeg: Float = 0f
+    private var dragLastAngleDeg: Float = 0f
+    private var dragAccumRotDeg: Float = 0f
+    private var dragStartDist2D: Float = 1f
+    private var dragStartAxisT3D: Float = 0f
+    private var dragStartPlane3D: Vec3 = Vec3.ZERO
+    private var liveTransformReadout: String? = null
+    private var liveInspectorSyncAccum: Float = 0f
+
     private var lastTouchScreen = Vec2.ZERO
     private var isPointerDragging = false
     private var lastZoomInitial = 1f
@@ -148,7 +164,7 @@ class SuraGdxApplication(
                     },
                 )
                 engineClock.reset()
-                transitionFadeAlpha = 0.6f
+                transitionFadeAlpha = 0.45f
             }
             current == EngineMode.PAUSED -> {
                 audioEngine.pauseAll()
@@ -171,8 +187,8 @@ class SuraGdxApplication(
         val safeW = width.coerceAtLeast(1)
         val safeH = height.coerceAtLeast(1)
         val aspect = safeW.toFloat() / safeH.toFloat()
-        camera2D.viewportHeight = 10f
-        camera2D.viewportWidth = 10f * aspect
+        camera2D.viewportHeight = 8.8f
+        camera2D.viewportWidth = 8.8f * aspect
         camera2D.update()
 
         camera3D.viewportWidth = safeW.toFloat()
@@ -188,8 +204,8 @@ class SuraGdxApplication(
         val scene = workspace.activeScene
         val mode = workspace.engineMode
         val dimMode = workspace.dimensionMode
+        val showEditorOverlays = (mode == EngineMode.EDIT && workspace.viewportTab == ViewportTab.SCENE)
 
-        // Sync runtime mode if switched before listener ran
         if (mode != lastMode) {
             handleModeTransition(lastMode, mode)
         }
@@ -208,23 +224,25 @@ class SuraGdxApplication(
             workspace.timeline.tick(dt, workspace.primarySelectedObject)
         }
 
-        // Clear background using scene clear color (default dark charcoal #202329)
+        // Clear background
         val bg = scene.clearColor
         Gdx.gl.glClearColor(bg.r, bg.g, bg.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
 
-        // Update viewport camera from editor state or scene Main Camera (in PLAY mode)
-        syncCameras(scene, mode)
+        // Update viewport camera from editor camera (SCENE tab) or Main Camera (GAME tab / PLAY mode)
+        syncCameras(scene, mode, showEditorOverlays)
 
-        // Render active dimension mode
         val drawCalls = if (dimMode == DimensionMode.MODE_2D) {
             renderer2D.render(
                 scene = scene,
                 camera = camera2D,
                 mode = mode,
+                showEditorOverlays = showEditorOverlays,
                 selectedIds = workspace.selectedIds,
                 activeTool = workspace.toolMode,
                 activeGizmoAxis = activeGizmoAxis,
+                rotateStartAngleDeg = dragStartAngleDeg,
+                rotateDeltaDeg = dragAccumRotDeg,
                 showGrid = workspace.settings.layout.showGrid,
                 gridSpacing = workspace.settings.layout.gridSpacing,
                 showCameraPreview = workspace.settings.layout.showCameraPreview,
@@ -239,8 +257,10 @@ class SuraGdxApplication(
                 scene = scene,
                 camera = camera3D,
                 mode = mode,
+                showEditorOverlays = showEditorOverlays,
                 selectedIds = workspace.selectedIds,
                 activeTool = workspace.toolMode,
+                activeGizmoAxis = activeGizmoAxis,
                 showGrid = workspace.settings.layout.showGrid,
                 debugBounds = workspace.settings.graphics.debugPhysicsOverlay,
                 deltaSeconds = dt,
@@ -250,7 +270,7 @@ class SuraGdxApplication(
 
         // Scene transition fade pass
         if (transitionFadeAlpha > 0.01f) {
-            transitionFadeAlpha = (transitionFadeAlpha - dt * 2.2f).coerceAtLeast(0f)
+            transitionFadeAlpha = (transitionFadeAlpha - dt * 2.4f).coerceAtLeast(0f)
             Gdx.gl.glEnable(GL20.GL_BLEND)
             transitionShapes.projectionMatrix.setToOrtho2D(0f, 0f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
             transitionShapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -259,7 +279,7 @@ class SuraGdxApplication(
             transitionShapes.end()
         }
 
-        // Collect telemetry stats
+        // Telemetry & Profiler stats
         val rt = Runtime.getRuntime()
         val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024f * 1024f)
         val stats = DebugStats(
@@ -270,27 +290,41 @@ class SuraGdxApplication(
             drawCalls = drawCalls,
             physicsBodies2D = physics2D.getBodyCount(),
             usedMemoryMb = usedMb,
+            loadedTextures = assetCache.getLoadedTextureCount(),
+            textureMemoryKb = assetCache.getEstimatedTextureMemoryKb(),
         )
         workspace.debugStats = stats
         statsBroadcastAccum += rawDelta
-        if (statsBroadcastAccum >= 0.35f) {
+        if (statsBroadcastAccum >= 0.30f) {
             statsBroadcastAccum = 0f
             onStatsUpdated(stats)
         }
 
-        // Render Scene2D HUD & Virtual Controls overlay
+        if (activeGizmoAxis != GizmoAxis.NONE) {
+            liveInspectorSyncAccum += rawDelta
+            if (liveInspectorSyncAccum >= 0.12f) {
+                liveInspectorSyncAccum = 0f
+                onTransformLiveUpdated()
+            }
+        }
+
+        // Render Scene2D HUD, Live Transform Readout, XYZ Compass & Play Controls
         hudOverlay.updateAndRender(
             deltaSeconds = rawDelta,
             mode = mode,
             dimensionMode = dimMode,
+            showOrientationCompass = showEditorOverlays,
+            yaw3DDeg = workspace.camera3D.yawDegrees,
+            pitch3DDeg = workspace.camera3D.pitchDegrees,
+            liveTransformText = liveTransformReadout,
             stats = stats,
             showFps = workspace.settings.graphics.showFpsOverlay,
             showVirtualControls = workspace.settings.input.showVirtualControlsInPlay,
         )
     }
 
-    private fun syncCameras(scene: Scene, mode: EngineMode) {
-        val mainCamObj = if (mode != EngineMode.EDIT) {
+    private fun syncCameras(scene: Scene, mode: EngineMode, useEditorCamera: Boolean) {
+        val mainCamObj = if (!useEditorCamera) {
             scene.objects.values.firstOrNull {
                 scene.isActiveInHierarchy(it.id) && it.getComponent<CameraComponent>()?.let { c -> c.enabled && c.isMainCamera } == true
             }
@@ -298,10 +332,11 @@ class SuraGdxApplication(
             null
         }
 
+        val aspect = if (Gdx.graphics.height > 0) Gdx.graphics.width.toFloat() / Gdx.graphics.height.toFloat() else 16f / 9f
+
         if (mainCamObj != null) {
             val wt = scene.getWorldTransform(mainCamObj.id)
             val camComp = mainCamObj.getComponent<CameraComponent>()!!
-            val aspect = if (Gdx.graphics.height > 0) Gdx.graphics.width.toFloat() / Gdx.graphics.height.toFloat() else 16f / 9f
             camera2D.viewportHeight = camComp.orthographicSize.coerceAtLeast(1f)
             camera2D.viewportWidth = camera2D.viewportHeight * aspect
             camera2D.zoom = 1f
@@ -319,6 +354,8 @@ class SuraGdxApplication(
         }
 
         // Editor 2D Camera
+        camera2D.viewportHeight = 8.8f
+        camera2D.viewportWidth = 8.8f * aspect
         camera2D.position.set(workspace.camera2D.centerX, workspace.camera2D.centerY, 0f)
         camera2D.zoom = workspace.camera2D.zoom.coerceIn(0.15f, 8f)
         camera2D.update()
@@ -337,9 +374,6 @@ class SuraGdxApplication(
         camera3D.update()
     }
 
-    /**
-     * Converts Android view drop coordinates into a 2D/3D world spawn point and instantiates the asset.
-     */
     fun handleAssetDrop(relativePath: String, screenX: Float, screenY: Float) {
         if (!created) return
         Gdx.app?.postRunnable {
@@ -349,8 +383,7 @@ class SuraGdxApplication(
                 Vec3(u.x, u.y, 0f)
             } else {
                 val pickRay = camera3D.getPickRay(screenX, screenY)
-                // Intersect with Y=0 ground plane if possible
-                if (kotlin.math.abs(pickRay.direction.y) > 1e-4f) {
+                if (abs(pickRay.direction.y) > 1e-4f) {
                     val t = (-pickRay.origin.y / pickRay.direction.y).coerceIn(1f, 30f)
                     Vec3(
                         pickRay.origin.x + pickRay.direction.x * t,
@@ -373,35 +406,66 @@ class SuraGdxApplication(
         workspace.camera3D.target = wt.position.copyOf()
     }
 
-    // ---- Touch & Gesture Input ----
+    fun resetCamera() {
+        workspace.camera2D.centerX = 0.5f
+        workspace.camera2D.centerY = 0.2f
+        workspace.camera2D.zoom = 1.0f
+        workspace.camera3D.target = Vec3.ZERO
+        workspace.camera3D.distance = 12f
+        workspace.camera3D.yawDegrees = 38f
+        workspace.camera3D.pitchDegrees = 26f
+    }
+
+    fun invalidateTextureCache(relativePath: String) {
+        if (!created) return
+        Gdx.app?.postRunnable {
+            if (created) assetCache.invalidateTexture(relativePath)
+        }
+    }
+
+    // ---- Gesture & Full 2D/3D Move, Rotate, Scale & Rect Gizmo Interaction ----
 
     private fun configureInput() {
-        val gestureDetector = GestureDetector(object : GestureDetector.GestureAdapter() {
+        val gestureListener = object : GestureDetector.GestureAdapter() {
             override fun tap(x: Float, y: Float, count: Int, button: Int): Boolean {
-                if (workspace.engineMode != EngineMode.EDIT) return false
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
+
+                // Tap on top-right XYZ orientation compass -> reset / focus camera
+                val compX = Gdx.graphics.width - 54f
+                val compY = 54f
+                if (sqrt((x - compX) * (x - compX) + (y - compY) * (y - compY)) <= 44f) {
+                    if (count >= 2) resetCamera() else focusOnSelected()
+                    return true
+                }
+
                 if (workspace.toolMode == ToolMode.TILE_PAINT || workspace.toolMode == ToolMode.TILE_ERASE) {
                     paintTileAt(x, y, erase = workspace.toolMode == ToolMode.TILE_ERASE)
                     return true
                 }
-                val picked = pickObjectAtScreen(x, y)
-                workspace.selectSingle(picked?.id)
-                if (count >= 2 && picked != null) {
-                    focusOnSelected()
+                val hit = pickObjectAtScreen(x, y)
+                if (hit != null) {
+                    workspace.selectSingle(hit.id)
+                    if (count >= 2) focusOnSelected()
+                } else {
+                    workspace.clearSelection()
                 }
                 return true
             }
 
             override fun longPress(x: Float, y: Float): Boolean {
-                if (workspace.engineMode != EngineMode.EDIT) return false
-                val picked = pickObjectAtScreen(x, y) ?: return false
-                workspace.selectSingle(picked.id)
-                onLongPressObject(picked.id, x, y)
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
+                if (activeGizmoAxis != GizmoAxis.NONE) return false
+                val hit = pickObjectAtScreen(x, y) ?: return false
+                workspace.selectSingle(hit.id)
+                onLongPressObject(hit.id, x, y)
                 return true
             }
 
             override fun zoom(initialDistance: Float, distance: Float): Boolean {
-                if (workspace.engineMode != EngineMode.EDIT || distance <= 1f) return false
-                val ratio = (initialDistance / distance).coerceIn(0.25f, 4f)
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
+                if (activeGizmoAxis != GizmoAxis.NONE) return false
+                if (initialDistance <= 1f || distance <= 1f) return false
+                val ratio = initialDistance / distance
                 val sens = workspace.settings.input.pinchZoomSensitivity
                 if (workspace.dimensionMode == DimensionMode.MODE_2D) {
                     workspace.camera2D.zoom = (lastZoomInitial * (1f + (ratio - 1f) * sens)).coerceIn(0.15f, 8f)
@@ -416,118 +480,138 @@ class SuraGdxApplication(
                 initialPointer2: Vector2?,
                 pointer1: Vector2?,
                 pointer2: Vector2?,
-            ): Boolean {
-                if (workspace.engineMode != EngineMode.EDIT) return false
-                if (pointer1 == null || pointer2 == null) return false
-                return true
-            }
-        })
+            ): Boolean = false
+        }
+
+        val gestureDetector = GestureDetector(gestureListener)
 
         val pointerAdapter = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (pointer == 1) {
-                    lastZoomInitial = workspace.camera2D.zoom
-                    lastDistance3DInitial = workspace.camera3D.distance
+                    // Two-finger pinch cancels single-finger gizmo drag cleanly
                     activeGizmoAxis = GizmoAxis.NONE
                     draggingObjectId = null
+                    liveTransformReadout = null
+                    lastZoomInitial = workspace.camera2D.zoom
+                    lastDistance3DInitial = workspace.camera3D.distance
                     return false
                 }
-                if (pointer > 0) return false
-
-                lastTouchScreen = Vec2(screenX.toFloat(), screenY.toFloat())
+                if (pointer != 0) return false
                 inputSnapshot.pointerDown = true
-                inputSnapshot.pointerScreenPos = lastTouchScreen.copyOf()
-
-                if (workspace.engineMode != EngineMode.EDIT) {
-                    val u = camera2D.unproject(Vector3(screenX.toFloat(), screenY.toFloat(), 0f))
-                    inputSnapshot.pointerWorldPos = Vec2(u.x, u.y)
-                    return false
-                }
-
-                // Check 2D Gizmo handle hit
-                if (workspace.dimensionMode == DimensionMode.MODE_2D) {
-                    val primary = workspace.primarySelectedObject
-                    if (primary != null && workspace.toolMode in setOf(ToolMode.MOVE, ToolMode.ROTATE, ToolMode.SCALE)) {
-                        val u = camera2D.unproject(Vector3(screenX.toFloat(), screenY.toFloat(), 0f))
-                        val wt = workspace.editorScene.getWorldTransform(primary.id)
-                        val handleLen = 1.6f * camera2D.zoom
-                        val hitRadius = 0.55f * camera2D.zoom
-                        val axis = ViewportHitTester.pickGizmo2D(
-                            workspace.toolMode,
-                            u.x,
-                            u.y,
-                            wt.position.x,
-                            wt.position.y,
-                            handleLen,
-                            hitRadius,
-                        )
-                        if (axis != GizmoAxis.NONE) {
-                            activeGizmoAxis = axis
-                            draggingObjectId = primary.id
-                            dragStartPos = primary.transform.position.copyOf()
-                            dragStartRot = primary.transform.rotationEuler.copyOf()
-                            dragStartScale = primary.transform.scale.copyOf()
-                            dragStartWorld2D = Vec2(u.x, u.y)
-                            isPointerDragging = true
-                            return true
-                        }
-                    }
-                }
-                isPointerDragging = true
-                return false
-            }
-
-            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
-                if (pointer != 0 || !isPointerDragging) return false
-                val dxPx = screenX.toFloat() - lastTouchScreen.x
-                val dyPx = screenY.toFloat() - lastTouchScreen.y
+                inputSnapshot.pointerX = screenX.toFloat()
+                inputSnapshot.pointerY = screenY.toFloat()
                 lastTouchScreen = Vec2(screenX.toFloat(), screenY.toFloat())
+                isPointerDragging = false
 
-                if (workspace.engineMode != EngineMode.EDIT) return false
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
 
                 if (workspace.toolMode == ToolMode.TILE_PAINT || workspace.toolMode == ToolMode.TILE_ERASE) {
                     paintTileAt(screenX.toFloat(), screenY.toFloat(), erase = workspace.toolMode == ToolMode.TILE_ERASE)
                     return true
                 }
 
-                // Active Gizmo transformation in 2D
-                val targetId = draggingObjectId
-                if (targetId != null && activeGizmoAxis != GizmoAxis.NONE && workspace.dimensionMode == DimensionMode.MODE_2D) {
-                    val obj = workspace.editorScene.getObject(targetId) ?: return false
-                    val u = camera2D.unproject(Vector3(screenX.toFloat(), screenY.toFloat(), 0f))
-                    val deltaX = u.x - dragStartWorld2D.x
-                    val deltaY = u.y - dragStartWorld2D.y
-                    val snap = workspace.settings.layout.snapToGrid
-                    val step = workspace.settings.layout.snapStep
+                val selected = workspace.primarySelectedObject ?: return false
+                if (workspace.toolMode == ToolMode.SELECT) return false
 
-                    when (workspace.toolMode) {
-                        ToolMode.MOVE -> {
-                            if (activeGizmoAxis == GizmoAxis.X || activeGizmoAxis == GizmoAxis.CENTER) {
-                                obj.transform.position.x = ViewportHitTester.snapValue(dragStartPos.x + deltaX, snap, step)
-                            }
-                            if (activeGizmoAxis == GizmoAxis.Y || activeGizmoAxis == GizmoAxis.CENTER) {
-                                obj.transform.position.y = ViewportHitTester.snapValue(dragStartPos.y + deltaY, snap, step)
-                            }
+                val wt = workspace.editorScene.getWorldTransform(selected.id)
+
+                if (workspace.dimensionMode == DimensionMode.MODE_2D) {
+                    val u = camera2D.unproject(Vector3(screenX.toFloat(), screenY.toFloat(), 0f))
+                    val handleLen = 1.65f * camera2D.zoom
+                    val hitRadius = 0.56f * camera2D.zoom
+                    val sr = selected.getComponent<SpriteRendererComponent>()
+                    val halfW = (sr?.width ?: 1f) * abs(wt.scale.x) * 0.5f
+                    val halfH = (sr?.height ?: 1f) * abs(wt.scale.y) * 0.5f
+
+                    var axis = ViewportHitTester.pickGizmo2D(
+                        tool = workspace.toolMode,
+                        worldX = u.x,
+                        worldY = u.y,
+                        anchorX = wt.position.x,
+                        anchorY = wt.position.y,
+                        handleLength = handleLen,
+                        hitRadius = hitRadius,
+                        boxHalfW = halfW,
+                        boxHalfH = halfH,
+                        rotationDeg = wt.rotationEuler.z,
+                    )
+
+                    // Direct touch-drag on selected object body in MOVE mode for effortless phone editing
+                    if (axis == GizmoAxis.NONE && workspace.toolMode == ToolMode.MOVE) {
+                        if (MathUtil.pointInRotatedBox2D(u.x, u.y, wt.position.x, wt.position.y, halfW * 2f, halfH * 2f, wt.rotationEuler.z)) {
+                            axis = GizmoAxis.CENTER
                         }
-                        ToolMode.SCALE -> {
-                            if (activeGizmoAxis == GizmoAxis.X || activeGizmoAxis == GizmoAxis.CENTER) {
-                                obj.transform.scale.x = (dragStartScale.x + deltaX).coerceAtLeast(0.1f)
-                            }
-                            if (activeGizmoAxis == GizmoAxis.Y || activeGizmoAxis == GizmoAxis.CENTER) {
-                                obj.transform.scale.y = (dragStartScale.y + deltaY).coerceAtLeast(0.1f)
-                            }
-                        }
-                        ToolMode.ROTATE -> {
-                            val angleRad = atan2((u.y - dragStartPos.y).toDouble(), (u.x - dragStartPos.x).toDouble())
-                            obj.transform.rotationEuler.z = (angleRad * MathUtil.RAD_TO_DEG).toFloat()
-                        }
-                        else -> Unit
                     }
-                    workspace.notifyStateChanged()
+
+                    if (axis != GizmoAxis.NONE) {
+                        beginGizmoDrag(selected.id, axis, selected.transform)
+                        dragStartWorld2D = Vec2(u.x, u.y)
+                        dragStartAngleDeg = Math.toDegrees(atan2((u.y - wt.position.y).toDouble(), (u.x - wt.position.x).toDouble())).toFloat()
+                        dragLastAngleDeg = dragStartAngleDeg
+                        dragAccumRotDeg = 0f
+                        dragStartDist2D = sqrt((u.x - wt.position.x) * (u.x - wt.position.x) + (u.y - wt.position.y) * (u.y - wt.position.y))
+                            .coerceAtLeast(0.25f)
+                        return true
+                    }
+                } else {
+                    val ray = screenToRay3(screenX.toFloat(), screenY.toFloat())
+                    val distToCam = camera3D.position.dst(wt.position.x, wt.position.y, wt.position.z).coerceIn(3f, 60f)
+                    val handleLen = distToCam * 0.19f
+                    val hitRadius = handleLen * 0.34f
+                    val axis = ViewportHitTester.pickGizmo3D(workspace.toolMode, ray, wt.position, handleLen, hitRadius)
+                    if (axis != GizmoAxis.NONE) {
+                        beginGizmoDrag(selected.id, axis, selected.transform)
+                        when (axis) {
+                            GizmoAxis.X -> dragStartAxisT3D = ViewportHitTester.closestParameterOnAxis3D(ray, wt.position, Vec3(1f, 0f, 0f))
+                            GizmoAxis.Y -> dragStartAxisT3D = ViewportHitTester.closestParameterOnAxis3D(ray, wt.position, Vec3(0f, 1f, 0f))
+                            GizmoAxis.Z -> dragStartAxisT3D = ViewportHitTester.closestParameterOnAxis3D(ray, wt.position, Vec3(0f, 0f, 1f))
+                            GizmoAxis.CENTER -> {
+                                val camFwd = Vec3(camera3D.direction.x, camera3D.direction.y, camera3D.direction.z)
+                                dragStartPlane3D = ViewportHitTester.intersectRayPlane(ray, wt.position, camFwd) ?: wt.position.copyOf()
+                            }
+                            GizmoAxis.ROTATE_X, GizmoAxis.ROTATE_Y, GizmoAxis.ROTATE_Z -> {
+                                val normal = axisNormalForRing(axis)
+                                val hit = ViewportHitTester.intersectRayPlane(ray, wt.position, normal) ?: wt.position.copyOf()
+                                dragStartAngleDeg = ViewportHitTester.angleOnPlane3D(hit, wt.position, normal)
+                                dragLastAngleDeg = dragStartAngleDeg
+                                dragAccumRotDeg = 0f
+                            }
+                            else -> Unit
+                        }
+                        return true
+                    }
+                }
+                return false
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                if (pointer != 0) return false
+                inputSnapshot.pointerX = screenX.toFloat()
+                inputSnapshot.pointerY = screenY.toFloat()
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
+
+                if (workspace.toolMode == ToolMode.TILE_PAINT || workspace.toolMode == ToolMode.TILE_ERASE) {
+                    paintTileAt(screenX.toFloat(), screenY.toFloat(), erase = workspace.toolMode == ToolMode.TILE_ERASE)
                     return true
                 }
 
-                // Pan in 2D or Orbit in 3D when dragging on viewport space
+                val dxPx = screenX - lastTouchScreen.x
+                val dyPx = screenY - lastTouchScreen.y
+                lastTouchScreen = Vec2(screenX.toFloat(), screenY.toFloat())
+                isPointerDragging = true
+
+                val targetId = draggingObjectId
+                if (targetId != null && activeGizmoAxis != GizmoAxis.NONE) {
+                    val obj = workspace.editorScene.getObject(targetId) ?: return false
+                    if (workspace.dimensionMode == DimensionMode.MODE_2D) {
+                        applyDrag2D(obj, screenX.toFloat(), screenY.toFloat())
+                    } else {
+                        applyDrag3D(obj, screenX.toFloat(), screenY.toFloat())
+                    }
+                    return true
+                }
+
+                // Pan 2D or Orbit 3D camera
                 if (workspace.dimensionMode == DimensionMode.MODE_2D) {
                     val unitsPerPx = (camera2D.viewportHeight * camera2D.zoom) / Gdx.graphics.height.coerceAtLeast(1)
                     val sens = workspace.settings.input.panSensitivity
@@ -564,18 +648,21 @@ class SuraGdxApplication(
                                     endScale,
                                 ),
                             )
-                            workspace.markDirty("Gizmo transform ${obj.name}")
+                            workspace.markDirty("${workspace.toolMode.name} ${obj.name}")
+                            onTransformLiveUpdated()
                         }
                     }
                 }
                 activeGizmoAxis = GizmoAxis.NONE
                 draggingObjectId = null
                 isPointerDragging = false
+                liveTransformReadout = null
+                dragAccumRotDeg = 0f
                 return false
             }
 
             override fun scrolled(amountX: Float, amountY: Float): Boolean {
-                if (workspace.engineMode != EngineMode.EDIT) return false
+                if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
                 if (workspace.dimensionMode == DimensionMode.MODE_2D) {
                     workspace.camera2D.zoom = (workspace.camera2D.zoom * (1f + amountY * 0.1f)).coerceIn(0.15f, 8f)
                 } else {
@@ -588,17 +675,248 @@ class SuraGdxApplication(
         Gdx.input.inputProcessor = InputMultiplexer(hudOverlay.stage, gestureDetector, pointerAdapter)
     }
 
+    private fun beginGizmoDrag(id: String, axis: GizmoAxis, transform: com.suraengine.core.components.TransformComponent) {
+        activeGizmoAxis = axis
+        draggingObjectId = id
+        dragStartPos = transform.position.copyOf()
+        dragStartRot = transform.rotationEuler.copyOf()
+        dragStartScale = transform.scale.copyOf()
+        liveInspectorSyncAccum = 0f
+    }
+
+    private fun applyDrag2D(obj: com.suraengine.core.scene.GameObject, screenX: Float, screenY: Float) {
+        val u = camera2D.unproject(Vector3(screenX, screenY, 0f))
+        val snap = workspace.settings.layout.snapToGrid
+        val step = workspace.settings.layout.snapStep.coerceAtLeast(0.1f)
+        val angleStep = workspace.settings.layout.angleSnapDegrees.coerceAtLeast(5f)
+        val snapTag = if (snap) "  [SNAP]" else ""
+
+        when (workspace.toolMode) {
+            ToolMode.MOVE -> {
+                val dx = u.x - dragStartWorld2D.x
+                val dy = u.y - dragStartWorld2D.y
+                var nx = dragStartPos.x
+                var ny = dragStartPos.y
+                if (activeGizmoAxis == GizmoAxis.X || activeGizmoAxis == GizmoAxis.CENTER || activeGizmoAxis == GizmoAxis.XY_PLANE) {
+                    nx = ViewportHitTester.snapValue(dragStartPos.x + dx, snap, step)
+                }
+                if (activeGizmoAxis == GizmoAxis.Y || activeGizmoAxis == GizmoAxis.CENTER || activeGizmoAxis == GizmoAxis.XY_PLANE) {
+                    ny = ViewportHitTester.snapValue(dragStartPos.y + dy, snap, step)
+                }
+                obj.transform.position.x = nx
+                obj.transform.position.y = ny
+                liveTransformReadout = String.format("MOVE   X: %.2f   Y: %.2f%s", nx, ny, snapTag)
+            }
+
+            ToolMode.ROTATE -> {
+                val currAngle = Math.toDegrees(
+                    atan2((u.y - dragStartPos.y).toDouble(), (u.x - dragStartPos.x).toDouble()),
+                ).toFloat()
+                val stepDelta = ViewportHitTester.normalizeDeltaAngle(currAngle - dragLastAngleDeg)
+                dragLastAngleDeg = currAngle
+                dragAccumRotDeg += stepDelta
+                val finalRot = ViewportHitTester.snapAngle(dragStartRot.z + dragAccumRotDeg, snap, angleStep)
+                obj.transform.rotationEuler.z = finalRot
+                liveTransformReadout = String.format("ROTATE   Z: %.1f deg%s", finalRot, snapTag)
+            }
+
+            ToolMode.SCALE -> {
+                val sx: Float
+                val sy: Float
+                when (activeGizmoAxis) {
+                    GizmoAxis.X -> {
+                        val startOff = (dragStartWorld2D.x - dragStartPos.x).let { if (abs(it) < 0.25f) 0.5f else it }
+                        val currOff = u.x - dragStartPos.x
+                        val raw = (dragStartScale.x * (currOff / startOff)).coerceIn(0.05f, 30f)
+                        sx = ViewportHitTester.snapValue(raw, snap, 0.1f).coerceAtLeast(0.05f)
+                        sy = dragStartScale.y
+                    }
+                    GizmoAxis.Y -> {
+                        val startOff = (dragStartWorld2D.y - dragStartPos.y).let { if (abs(it) < 0.25f) 0.5f else it }
+                        val currOff = u.y - dragStartPos.y
+                        val raw = (dragStartScale.y * (currOff / startOff)).coerceIn(0.05f, 30f)
+                        sx = dragStartScale.x
+                        sy = ViewportHitTester.snapValue(raw, snap, 0.1f).coerceAtLeast(0.05f)
+                    }
+                    else -> {
+                        // Uniform scale via horizontal + vertical drag from pivot
+                        val delta = ((u.x - dragStartWorld2D.x) + (u.y - dragStartWorld2D.y)) * 0.65f
+                        val factor = (1f + delta).coerceIn(0.08f, 15f)
+                        sx = ViewportHitTester.snapValue(dragStartScale.x * factor, snap, 0.1f).coerceAtLeast(0.05f)
+                        sy = ViewportHitTester.snapValue(dragStartScale.y * factor, snap, 0.1f).coerceAtLeast(0.05f)
+                    }
+                }
+                obj.transform.scale.x = sx
+                obj.transform.scale.y = sy
+                liveTransformReadout = String.format("SCALE   X: %.2f   Y: %.2f%s", sx, sy, snapTag)
+            }
+
+            ToolMode.RECT -> {
+                if (activeGizmoAxis == GizmoAxis.CENTER) {
+                    val nx = ViewportHitTester.snapValue(dragStartPos.x + (u.x - dragStartWorld2D.x), snap, step)
+                    val ny = ViewportHitTester.snapValue(dragStartPos.y + (u.y - dragStartWorld2D.y), snap, step)
+                    obj.transform.position.x = nx
+                    obj.transform.position.y = ny
+                    liveTransformReadout = String.format("RECT MOVE   X: %.2f   Y: %.2f%s", nx, ny, snapTag)
+                } else {
+                    val sr = obj.getComponent<SpriteRendererComponent>()
+                    val baseW = (sr?.width ?: 1f).coerceAtLeast(0.1f)
+                    val baseH = (sr?.height ?: 1f).coerceAtLeast(0.1f)
+                    val startW = baseW * abs(dragStartScale.x)
+                    val startH = baseH * abs(dragStartScale.y)
+                    val dxW = u.x - dragStartWorld2D.x
+                    val dyW = u.y - dragStartWorld2D.y
+                    // Rotate delta into object local unrotated axes
+                    val rad = -dragStartRot.z * MathUtil.DEG_TO_RAD
+                    val c = cos(rad.toDouble()).toFloat()
+                    val s = sin(rad.toDouble()).toFloat()
+                    val ldx = dxW * c - dyW * s
+                    val ldy = dxW * s + dyW * c
+
+                    val signX = when (activeGizmoAxis) {
+                        GizmoAxis.RECT_R, GizmoAxis.RECT_TR, GizmoAxis.RECT_BR -> 1f
+                        GizmoAxis.RECT_L, GizmoAxis.RECT_TL, GizmoAxis.RECT_BL -> -1f
+                        else -> 0f
+                    }
+                    val signY = when (activeGizmoAxis) {
+                        GizmoAxis.RECT_T, GizmoAxis.RECT_TL, GizmoAxis.RECT_TR -> 1f
+                        GizmoAxis.RECT_B, GizmoAxis.RECT_BL, GizmoAxis.RECT_BR -> -1f
+                        else -> 0f
+                    }
+                    val newW = ViewportHitTester.snapValue((startW + ldx * signX).coerceAtLeast(0.15f), snap, step).coerceAtLeast(0.15f)
+                    val newH = ViewportHitTester.snapValue((startH + ldy * signY).coerceAtLeast(0.15f), snap, step).coerceAtLeast(0.15f)
+                    val shiftLocalX = (newW - startW) * 0.5f * signX
+                    val shiftLocalY = (newH - startH) * 0.5f * signY
+                    // Convert center shift back to world space
+                    val wRad = dragStartRot.z * MathUtil.DEG_TO_RAD
+                    val wc = cos(wRad.toDouble()).toFloat()
+                    val ws = sin(wRad.toDouble()).toFloat()
+                    obj.transform.scale.x = (newW / baseW).coerceIn(0.05f, 30f)
+                    obj.transform.scale.y = (newH / baseH).coerceIn(0.05f, 30f)
+                    obj.transform.position.x = dragStartPos.x + (shiftLocalX * wc - shiftLocalY * ws)
+                    obj.transform.position.y = dragStartPos.y + (shiftLocalX * ws + shiftLocalY * wc)
+                    liveTransformReadout = String.format("RECT   W: %.2f   H: %.2f%s", newW, newH, snapTag)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun applyDrag3D(obj: com.suraengine.core.scene.GameObject, screenX: Float, screenY: Float) {
+        val ray = screenToRay3(screenX, screenY)
+        val snap = workspace.settings.layout.snapToGrid
+        val step = workspace.settings.layout.snapStep.coerceAtLeast(0.1f)
+        val angleStep = workspace.settings.layout.angleSnapDegrees.coerceAtLeast(5f)
+        val snapTag = if (snap) "  [SNAP]" else ""
+
+        when (workspace.toolMode) {
+            ToolMode.MOVE -> {
+                when (activeGizmoAxis) {
+                    GizmoAxis.X -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(1f, 0f, 0f)) - dragStartAxisT3D
+                        obj.transform.position.x = ViewportHitTester.snapValue(dragStartPos.x + delta, snap, step)
+                    }
+                    GizmoAxis.Y -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(0f, 1f, 0f)) - dragStartAxisT3D
+                        obj.transform.position.y = ViewportHitTester.snapValue(dragStartPos.y + delta, snap, step)
+                    }
+                    GizmoAxis.Z -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(0f, 0f, 1f)) - dragStartAxisT3D
+                        obj.transform.position.z = ViewportHitTester.snapValue(dragStartPos.z + delta, snap, step)
+                    }
+                    GizmoAxis.CENTER -> {
+                        val camFwd = Vec3(camera3D.direction.x, camera3D.direction.y, camera3D.direction.z)
+                        val hit = ViewportHitTester.intersectRayPlane(ray, dragStartPos, camFwd) ?: return
+                        val d = hit - dragStartPlane3D
+                        obj.transform.position.x = ViewportHitTester.snapValue(dragStartPos.x + d.x, snap, step)
+                        obj.transform.position.y = ViewportHitTester.snapValue(dragStartPos.y + d.y, snap, step)
+                        obj.transform.position.z = ViewportHitTester.snapValue(dragStartPos.z + d.z, snap, step)
+                    }
+                    else -> Unit
+                }
+                val p = obj.transform.position
+                liveTransformReadout = String.format("MOVE 3D  X:%.2f Y:%.2f Z:%.2f%s", p.x, p.y, p.z, snapTag)
+            }
+
+            ToolMode.ROTATE -> {
+                val normal = axisNormalForRing(activeGizmoAxis)
+                val hit = ViewportHitTester.intersectRayPlane(ray, dragStartPos, normal) ?: return
+                val curr = ViewportHitTester.angleOnPlane3D(hit, dragStartPos, normal)
+                val stepDelta = ViewportHitTester.normalizeDeltaAngle(curr - dragLastAngleDeg)
+                dragLastAngleDeg = curr
+                dragAccumRotDeg += stepDelta
+                when (activeGizmoAxis) {
+                    GizmoAxis.ROTATE_X -> {
+                        val v = ViewportHitTester.snapAngle(dragStartRot.x + dragAccumRotDeg, snap, angleStep)
+                        obj.transform.rotationEuler.x = v
+                        liveTransformReadout = String.format("ROTATE X: %.1f deg%s", v, snapTag)
+                    }
+                    GizmoAxis.ROTATE_Y -> {
+                        val v = ViewportHitTester.snapAngle(dragStartRot.y + dragAccumRotDeg, snap, angleStep)
+                        obj.transform.rotationEuler.y = v
+                        liveTransformReadout = String.format("ROTATE Y: %.1f deg%s", v, snapTag)
+                    }
+                    GizmoAxis.ROTATE_Z -> {
+                        val v = ViewportHitTester.snapAngle(dragStartRot.z + dragAccumRotDeg, snap, angleStep)
+                        obj.transform.rotationEuler.z = v
+                        liveTransformReadout = String.format("ROTATE Z: %.1f deg%s", v, snapTag)
+                    }
+                    else -> Unit
+                }
+            }
+
+            ToolMode.SCALE -> {
+                when (activeGizmoAxis) {
+                    GizmoAxis.X -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(1f, 0f, 0f)) - dragStartAxisT3D
+                        obj.transform.scale.x = ViewportHitTester.snapValue((dragStartScale.x + delta).coerceIn(0.05f, 30f), snap, 0.1f).coerceAtLeast(0.05f)
+                    }
+                    GizmoAxis.Y -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(0f, 1f, 0f)) - dragStartAxisT3D
+                        obj.transform.scale.y = ViewportHitTester.snapValue((dragStartScale.y + delta).coerceIn(0.05f, 30f), snap, 0.1f).coerceAtLeast(0.05f)
+                    }
+                    GizmoAxis.Z -> {
+                        val delta = ViewportHitTester.closestParameterOnAxis3D(ray, dragStartPos, Vec3(0f, 0f, 1f)) - dragStartAxisT3D
+                        obj.transform.scale.z = ViewportHitTester.snapValue((dragStartScale.z + delta).coerceIn(0.05f, 30f), snap, 0.1f).coerceAtLeast(0.05f)
+                    }
+                    GizmoAxis.CENTER -> {
+                        val camFwd = Vec3(camera3D.direction.x, camera3D.direction.y, camera3D.direction.z)
+                        val hit = ViewportHitTester.intersectRayPlane(ray, dragStartPos, camFwd) ?: return
+                        val d = hit - dragStartPlane3D
+                        val factor = (1f + (d.x + d.y) * 0.45f).coerceIn(0.1f, 15f)
+                        obj.transform.scale.x = (dragStartScale.x * factor).coerceAtLeast(0.05f)
+                        obj.transform.scale.y = (dragStartScale.y * factor).coerceAtLeast(0.05f)
+                        obj.transform.scale.z = (dragStartScale.z * factor).coerceAtLeast(0.05f)
+                    }
+                    else -> Unit
+                }
+                val sc = obj.transform.scale
+                liveTransformReadout = String.format("SCALE 3D  %.2f x %.2f x %.2f%s", sc.x, sc.y, sc.z, snapTag)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun screenToRay3(screenX: Float, screenY: Float): Ray3 {
+        val pickRay = camera3D.getPickRay(screenX, screenY)
+        return Ray3(
+            Vec3(pickRay.origin.x, pickRay.origin.y, pickRay.origin.z),
+            Vec3(pickRay.direction.x, pickRay.direction.y, pickRay.direction.z),
+        )
+    }
+
+    private fun axisNormalForRing(axis: GizmoAxis): Vec3 = when (axis) {
+        GizmoAxis.ROTATE_X -> Vec3(1f, 0f, 0f)
+        GizmoAxis.ROTATE_Y -> Vec3(0f, 1f, 0f)
+        else -> Vec3(0f, 0f, 1f)
+    }
+
     private fun pickObjectAtScreen(screenX: Float, screenY: Float) =
         if (workspace.dimensionMode == DimensionMode.MODE_2D) {
             val u = camera2D.unproject(Vector3(screenX, screenY, 0f))
             ViewportHitTester.pick2D(workspace.editorScene, u.x, u.y)
         } else {
-            val pickRay = camera3D.getPickRay(screenX, screenY)
-            val ray = Ray3(
-                Vec3(pickRay.origin.x, pickRay.origin.y, pickRay.origin.z),
-                Vec3(pickRay.direction.x, pickRay.direction.y, pickRay.direction.z),
-            )
-            ViewportHitTester.pick3D(workspace.editorScene, ray)
+            ViewportHitTester.pick3D(workspace.editorScene, screenToRay3(screenX, screenY))
         }
 
     private fun paintTileAt(screenX: Float, screenY: Float, erase: Boolean) {

@@ -1,31 +1,32 @@
-# SURA ENGINE
+# SURA ENGINE v2.0 Studio
 
-**SURA ENGINE** is a modular, **Android-first 2D/3D game development engine** built with **Kotlin** and **libGDX** (`1.13.1`). Designed for landscape use on Android phones and tablets, it combines a minimalist classic Unity-inspired dark charcoal native Android editor UI with a live libGDX OpenGL ES runtime, Box2D 2D physics, Ashley ECS runtime execution, extensible G3D 3D rendering, a sandboxed Java script editor, keyframe animation timeline, Storage Access Framework (SAF) asset management, optional user-configured AI assistance, and a verified Android APK/AAB build pipeline.
+**SURA ENGINE v2.0** is a professional, Godot/Unity-inspired **Android-first 2D/3D game development engine** built with **Kotlin** and **libGDX** (`1.13.1`). Designed for landscape use on Android phones and tablets, it pairs a sleek dark-slate native Android Studio Editor UI with a live libGDX OpenGL ES runtime, precision 2D/3D Move/Rotate/Scale/Rect gizmos with grid & angle snapping, a built-in procedural 50+ Studio Asset Library (pixel-art characters, sprite sheets, terrain tilesets, props, scenic backgrounds, VFX, 3D materials, OBJ models, and synthesized WAV SFX), a pro texture pipeline (Nearest/Linear/Mipmap filtering, Repeat/Clamp/Mirror wrapping, UV tiling & visual thumbnail pickers), real-time 60-sample FPS Profiler graph, Box2D 2D physics, Ashley ECS runtime, sandboxed Java scripting, keyframe animation timeline, and verified Android APK/AAB export.
 
 ---
 
-## Workspace Layout (Landscape Dark Charcoal Theme)
+## Workspace Layout (Landscape Studio Dark Slate Theme)
 
 ```text
 +---------------------------------------------------------------------------------------------------+
-| File  Edit  View  Project  Scene  Build  Tools  Help                           [Project / Scene]  |
+| [S] SURA ENGINE | File Edit View Project Scene Build Tools Help       [SuraPlatformerPro / Sample] |
 +---------------------------------------------------------------------------------------------------+
-| Save | Undo Redo | Select Move Rotate Scale | [> Play] [||] [#] | 2D / 3D | Android | AI | Config |
+| Save ↶ ↷ | Sel ✥Move ⟳Rot ⤢Scale ▭Rect ▦Tile ⊞Snap | ▶Play ❚❚ ■ ↻ | 2D/3D | ✦Assets+ | Android AI |
 +----------------------+---------------------------------------------------+------------------------+
-| [Hierarchy] [Assets] |                                                   | INSPECTOR              |
-|  - Main Camera       |            libGDX 2D / 3D Scene Viewport          |  [x] Active  [+ Comp]  |
-|  - Player            |         (Grid, Selection, Touch Gizmos,           |  Transform (Pos/Rot/Sc)|
-|    - Weapon          |          Camera Preview, Box2D Debug,             |  Sprite / Mesh Renderer|
-|  - Ground            |          Pinch Zoom, 2-Finger Pan/Orbit,          |  Rigidbody2D/Collider  |
-|  - Collectible       |          Asset Drag-and-Drop, Live Play)          |  Camera / Light / Audio|
-| [+ Add] [Dup] [Del]  |                                                   |  Animator / Script ... |
+| Hierarchy | [Split]  | [Scene] [Game]                 [Focus] [ResetCam] | Inspector | Proj Sett  |
+|  ◉ Main Camera       |                                                   | [x] Player [Tag][Lay]  |
+|  ♟ Player            |         libGDX 2D / 3D Live Studio Viewport       | Transform [X][Y][Z]    |
+|  ▤ Ground            |    (Pixel-Art Starter Scene, XYZ Axis Compass,    | Sprite Renderer        |
+|  ★ Coin_1..3         |     Move/Rotate/Scale/Rect Gizmos, Live Readout,  |  [🖼 hero.png] [Color]  |
+|----------------------|     Scene vs Game Camera, Box2D Physics, Play)    |  [NEAREST] [CLAMP]     |
+| Assets [Lib+][Imp]   +---------------------------------------------------+  TileX/Y  Width/Height |
+|  [🖼 hero.png]       | [Console] [Animator] [Profiler] [Build] [Files]   | Rigidbody2D/Collider2D |
+|  [🖼 terrain.png]    | [INFO] Ready · 60 FPS Sparkline · Tex VRAM KB     | [  Add Component  +  ] |
 +----------------------+---------------------------------------------------+------------------------+
-| [Console] [Project Files] [Animation Timeline] [Debug Info] [Build Logs]             [Clear] [L R]|
-| [INFO][ENGINE] Project 'MyGame' ready.  |  FPS: 60 | Objects: 12 | DrawCalls: 6 | Box2D: 4 bodies |
+| ● Ready · 14 Objects · Selected: Player                        SURA ENGINE v2.0.0 · Build Android |
 +---------------------------------------------------------------------------------------------------+
 ```
 
-Color palette: `#202329` background, `#292D34` primary panels, `#303640` secondary surfaces, `#414750` 1px borders, `#E0E5EC` primary text, `#AAB5C2` secondary text, `#4A7AB5` muted blue accent, `#52996C` subtle green success, `#C28F44` muted amber warning.
+Color palette: `#181C24` canvas, `#1E222B` chrome, `#232833` panels, `#2B313F` cards, `#363E4F` 1px borders, `#E6ECF5` primary text, `#99A6BA` secondary text, `#2D7BE5` active studio blue, `#3CCF65` Play/Ready green, `#EB4D4D`/`#42C966`/`#408CFF` X/Y/Z axis chips.
 
 ---
 

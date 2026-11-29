@@ -19,16 +19,25 @@ import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.UBJsonReader
 import com.suraengine.core.components.PrimitiveMeshType
+import com.suraengine.core.components.TextureFilterMode
+import com.suraengine.core.components.TextureWrapMode
 import java.nio.file.Path
 
 /**
- * Memory-safe libGDX asset cache managing Textures, TextureAtlases, FreeType BitmapFonts,
- * procedural 3D primitive models, and imported OBJ / G3DJ / G3DB 3D models.
+ * Memory-safe libGDX asset cache managing Textures (with per-sprite Filter/Wrap/MipMap settings),
+ * TextureAtlases, FreeType BitmapFonts, procedural 3D primitives, and OBJ / G3DJ / G3DB models.
  */
 class GdxAssetCache : Disposable {
     private var projectRoot: Path? = null
 
-    private val textures = LinkedHashMap<String, Texture>()
+    private data class CachedTexture(
+        val texture: Texture,
+        val hasMipMaps: Boolean,
+        var lastFilter: TextureFilterMode,
+        var lastWrap: TextureWrapMode,
+    )
+
+    private val textures = LinkedHashMap<String, CachedTexture>()
     private val atlases = LinkedHashMap<String, TextureAtlas>()
     private val models = LinkedHashMap<String, Model>()
     private val primitiveModels = LinkedHashMap<PrimitiveMeshType, Model>()
@@ -47,6 +56,17 @@ class GdxAssetCache : Disposable {
             clearProjectResources()
             projectRoot = root
         }
+    }
+
+    fun getLoadedTextureCount(): Int = textures.size
+
+    fun getEstimatedTextureMemoryKb(): Int {
+        var bytes = 0L
+        for (entry in textures.values) {
+            val t = entry.texture
+            bytes += t.width.toLong() * t.height.toLong() * 4L
+        }
+        return (bytes / 1024L).toInt()
     }
 
     fun getWhitePixel(): Texture {
@@ -71,15 +91,58 @@ class GdxAssetCache : Disposable {
         return if (handle.exists()) handle else null
     }
 
-    fun getTexture(relativePath: String): Texture? {
+    fun getTexture(
+        relativePath: String,
+        filterMode: TextureFilterMode = TextureFilterMode.NEAREST,
+        wrapMode: TextureWrapMode = TextureWrapMode.CLAMP,
+    ): Texture? {
         if (relativePath.isBlank()) return null
-        textures[relativePath]?.let { return it }
+        val existing = textures[relativePath]
+        if (existing != null) {
+            if (existing.lastFilter != filterMode || existing.lastWrap != wrapMode) {
+                applyTextureParams(existing.texture, existing.hasMipMaps, filterMode, wrapMode)
+                existing.lastFilter = filterMode
+                existing.lastWrap = wrapMode
+            }
+            return existing.texture
+        }
         val handle = resolveFileHandle(relativePath) ?: return null
         return runCatching {
-            Texture(handle).apply {
-                setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
-            }.also { textures[relativePath] = it }
+            val useMipMaps = filterMode == TextureFilterMode.MIPMAP_LINEAR
+            val tex = Texture(handle, useMipMaps)
+            applyTextureParams(tex, useMipMaps, filterMode, wrapMode)
+            textures[relativePath] = CachedTexture(tex, useMipMaps, filterMode, wrapMode)
+            tex
         }.getOrNull()
+    }
+
+    private fun applyTextureParams(
+        tex: Texture,
+        hasMipMaps: Boolean,
+        filterMode: TextureFilterMode,
+        wrapMode: TextureWrapMode,
+    ) {
+        when (filterMode) {
+            TextureFilterMode.NEAREST -> tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
+            TextureFilterMode.LINEAR -> tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            TextureFilterMode.MIPMAP_LINEAR -> {
+                if (hasMipMaps) {
+                    tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear)
+                } else {
+                    tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                }
+            }
+        }
+        val gdxWrap = when (wrapMode) {
+            TextureWrapMode.CLAMP -> Texture.TextureWrap.ClampToEdge
+            TextureWrapMode.REPEAT -> Texture.TextureWrap.Repeat
+            TextureWrapMode.MIRRORED_REPEAT -> Texture.TextureWrap.MirroredRepeat
+        }
+        tex.setWrap(gdxWrap, gdxWrap)
+    }
+
+    fun invalidateTexture(relativePath: String) {
+        textures.remove(relativePath)?.texture?.dispose()
     }
 
     fun getAtlas(relativePath: String): TextureAtlas? {
@@ -108,7 +171,6 @@ class GdxAssetCache : Disposable {
 
     /**
      * Loads verified libGDX G3D formats (.obj, .g3dj, .g3db).
-     * Unsupported formats (e.g. .gltf/.glb without external gdx-gltf extension) safely return null.
      */
     fun getModel(relativePath: String): Model? {
         if (relativePath.isBlank()) return null
@@ -157,7 +219,7 @@ class GdxAssetCache : Disposable {
     }
 
     fun clearProjectResources() {
-        textures.values.forEach { it.dispose() }
+        textures.values.forEach { it.texture.dispose() }
         textures.clear()
         atlases.values.forEach { it.dispose() }
         atlases.clear()

@@ -3,6 +3,7 @@ package com.suraengine.editor.workspace
 import com.suraengine.core.assets.AssetCategory
 import com.suraengine.core.assets.AssetClassifier
 import com.suraengine.core.assets.AssetDatabase
+import com.suraengine.core.assets.BuiltInAssetPackGenerator
 import com.suraengine.core.components.*
 import com.suraengine.core.engine.DebugStats
 import com.suraengine.core.engine.DimensionMode
@@ -28,6 +29,8 @@ import com.suraengine.editor.timeline.TimelineController
 import com.suraengine.editor.viewport.Camera2DViewportState
 import com.suraengine.editor.viewport.Camera3DViewportState
 import com.suraengine.editor.viewport.ToolMode
+import com.suraengine.editor.viewport.TransformSpace
+import com.suraengine.editor.viewport.ViewportTab
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -89,6 +92,8 @@ class EditorWorkspace(
         private set
     var toolMode: ToolMode = ToolMode.MOVE
         private set
+    var viewportTab: ViewportTab = ViewportTab.SCENE
+    var transformSpace: TransformSpace = TransformSpace.WORLD
     var leftTab: LeftPanelTab = LeftPanelTab.HIERARCHY
     var bottomTab: BottomPanelTab = BottomPanelTab.CONSOLE
     var isDirty: Boolean = false
@@ -139,10 +144,16 @@ class EditorWorkspace(
         if (recents.isNotEmpty()) {
             val first = java.nio.file.Paths.get(recents.first().path)
             if (Files.exists(first)) {
-                return openProject(first)
+                val opened = openProject(first)
+                // If user only had an older untextured v1 StarterPlatformer, create the v2 rich showcase project
+                val playerTex = editorScene.findByName("Player")?.getComponent<SpriteRendererComponent>()?.textureAssetPath
+                if (opened.config.name == "StarterPlatformer" && playerTex.isNullOrBlank()) {
+                    return createNewProject("SuraPlatformerPro", ProjectTemplate.PLATFORMER_2D)
+                }
+                return opened
             }
         }
-        return createNewProject("StarterPlatformer", ProjectTemplate.PLATFORMER_2D)
+        return createNewProject("SuraPlatformerPro", ProjectTemplate.PLATFORMER_2D)
     }
 
     private fun bindProject(project: SuraProject, scene: Scene) {
@@ -150,8 +161,10 @@ class EditorWorkspace(
         editorScene = scene
         runtimeScene = null
         dimensionMode = scene.dimensionMode
+        viewportTab = ViewportTab.SCENE
         _selectedIds.clear()
-        scene.rootIds.firstOrNull()?.let { _selectedIds.add(it) }
+        val defaultSel = scene.findByName("Player")?.id ?: scene.rootIds.firstOrNull()
+        if (defaultSel != null) _selectedIds.add(defaultSel)
         undoRedo.clear()
         isDirty = false
         assetDatabase = AssetDatabase(project.rootDir).also { it.refresh() }
@@ -232,6 +245,7 @@ class EditorWorkspace(
                 val prev = engineMode
                 runtimeScene = editorScene.deepCopy()
                 engineMode = EngineMode.PLAY
+                viewportTab = ViewportTab.GAME
                 console.info(LogCategory.ENGINE, "Entered PLAY mode (isolated runtime scene copy).")
                 eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.PLAY))
                 notifyStateChanged()
@@ -239,6 +253,7 @@ class EditorWorkspace(
             EngineMode.PAUSED -> {
                 val prev = engineMode
                 engineMode = EngineMode.PLAY
+                viewportTab = ViewportTab.GAME
                 console.info(LogCategory.ENGINE, "Resumed PLAY mode.")
                 eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.PLAY))
                 notifyStateChanged()
@@ -263,6 +278,7 @@ class EditorWorkspace(
             val prev = engineMode
             runtimeScene = null
             engineMode = EngineMode.EDIT
+            viewportTab = ViewportTab.SCENE
             console.info(LogCategory.ENGINE, "Stopped game preview; restored editor scene state.")
             eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.EDIT))
             notifyStateChanged()
@@ -335,16 +351,28 @@ class EditorWorkspace(
                 name = uniqueName("Sprite"),
                 components = mutableListOf(
                     TransformComponent(position = position.copyOf()),
-                    SpriteRendererComponent(color = ColorRgba.MUTED_BLUE),
+                    SpriteRendererComponent(
+                        textureAssetPath = "Assets/Textures/Props/crate.png",
+                        color = ColorRgba.WHITE,
+                        width = 1.2f,
+                        height = 1.2f,
+                        filterMode = TextureFilterMode.NEAREST,
+                    ),
                 ),
             )
             ObjectPreset.PHYSICS_BOX_2D -> GameObject(
-                name = uniqueName("PhysicsBox"),
+                name = uniqueName("PhysicsCrate"),
                 components = mutableListOf(
                     TransformComponent(position = position.copyOf()),
-                    SpriteRendererComponent(color = ColorRgba.SUBTLE_GREEN),
+                    SpriteRendererComponent(
+                        textureAssetPath = "Assets/Textures/Props/crate.png",
+                        color = ColorRgba.WHITE,
+                        width = 1.2f,
+                        height = 1.2f,
+                        filterMode = TextureFilterMode.NEAREST,
+                    ),
                     Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC),
-                    Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(1f, 1f)),
+                    Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(1.2f, 1.2f)),
                 ),
             )
             ObjectPreset.TILEMAP_2D -> GameObject(
@@ -520,6 +548,94 @@ class EditorWorkspace(
                 null
             }
             else -> null
+        }
+    }
+
+    fun installBuiltInAsset(entryId: String): String? {
+        val project = activeProject ?: return null
+        val entry = BuiltInAssetPackGenerator.catalog.firstOrNull { it.id == entryId } ?: return null
+        BuiltInAssetPackGenerator.installAsset(project.rootDir, entryId) ?: return null
+        assetDatabase?.refresh()
+        console.success(LogCategory.ASSETS, "Installed asset '${entry.title}' -> ${entry.relativePath}")
+        notifyStateChanged()
+        return entry.relativePath
+    }
+
+    fun installAllBuiltInAssets(): Int {
+        val project = activeProject ?: return 0
+        val count = BuiltInAssetPackGenerator.installAllAssets(project.rootDir)
+        assetDatabase?.refresh()
+        console.success(LogCategory.ASSETS, "Installed full SURA Studio Asset Pack ($count built-in assets).")
+        notifyStateChanged()
+        return count
+    }
+
+    fun spawnBuiltInAsset(entryId: String, worldPos: Vec3 = Vec3(camera2D.centerX, camera2D.centerY, 0f)): GameObject? {
+        val project = activeProject ?: return null
+        val entry = BuiltInAssetPackGenerator.catalog.firstOrNull { it.id == entryId } ?: return null
+        BuiltInAssetPackGenerator.installAsset(project.rootDir, entryId)
+        assetDatabase?.refresh()
+        return when (entry.group) {
+            com.suraengine.core.assets.AssetPackGroup.MODELS_3D -> {
+                val obj = GameObject(
+                    name = uniqueName(entry.title.replace(" ", "")),
+                    components = mutableListOf(
+                        TransformComponent(position = worldPos.copyOf()),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = entry.relativePath,
+                            diffuseColor = ColorRgba.fromHex("#C8D4E6"),
+                        ),
+                        Collider3DComponent(shape = ColliderShape3D.BOX),
+                    ),
+                )
+                undoRedo.execute(CreateObjectCommand(editorScene, obj))
+                selectSingle(obj.id)
+                markDirty("Spawned 3D ${entry.title}")
+                editorScene.getObject(obj.id)
+            }
+            com.suraengine.core.assets.AssetPackGroup.AUDIO -> {
+                instantiateAssetAt(entry.relativePath, worldPos)
+            }
+            else -> {
+                val isBg = entry.id.startsWith("bg_")
+                val obj = if (isBg) {
+                    GameObject(
+                        name = uniqueName(entry.title.replace(" ", "")),
+                        components = mutableListOf(
+                            TransformComponent(position = worldPos.copyOf()),
+                            ParallaxComponent(
+                                textureAssetPath = entry.relativePath,
+                                scrollFactorX = 0.25f,
+                                scrollFactorY = 0.1f,
+                                repeatX = true,
+                                sortingOrder = -30,
+                            ),
+                        ),
+                    )
+                } else {
+                    GameObject(
+                        name = uniqueName(entry.title.replace(" ", "")),
+                        components = mutableListOf(
+                            TransformComponent(position = worldPos.copyOf()),
+                            SpriteRendererComponent(
+                                textureAssetPath = entry.relativePath,
+                                width = entry.defaultWidthWorld,
+                                height = entry.defaultHeightWorld,
+                                sortingOrder = if (entry.group == com.suraengine.core.assets.AssetPackGroup.TERRAIN) 0 else 6,
+                                spriteSheetCols = entry.sheetCols,
+                                spriteSheetRows = entry.sheetRows,
+                                filterMode = if (entry.pixelArt) TextureFilterMode.NEAREST else TextureFilterMode.LINEAR,
+                                wrapMode = if (entry.tiledX) TextureWrapMode.REPEAT else TextureWrapMode.CLAMP,
+                            ),
+                        ),
+                    )
+                }
+                undoRedo.execute(CreateObjectCommand(editorScene, obj))
+                selectSingle(obj.id)
+                markDirty("Spawned ${entry.title}")
+                editorScene.getObject(obj.id)
+            }
         }
     }
 

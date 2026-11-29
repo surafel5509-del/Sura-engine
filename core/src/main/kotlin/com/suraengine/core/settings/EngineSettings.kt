@@ -26,6 +26,7 @@ data class EditorLayoutSettings(
     var gridSpacing: Float = 1.0f,
     var snapToGrid: Boolean = false,
     var snapStep: Float = 0.5f,
+    var angleSnapDegrees: Float = 15f,
     var showCameraPreview: Boolean = true,
 )
 
@@ -36,6 +37,7 @@ data class GraphicsSettings(
     var showFpsOverlay: Boolean = true,
     var batterySaverInEditMode: Boolean = true,
     var debugPhysicsOverlay: Boolean = false,
+    var defaultPixelArtFilter: Boolean = true,
 )
 
 data class InputSettings(
@@ -82,7 +84,7 @@ data class EngineSettings(
 ) {
     companion object {
         const val ENGINE_NAME = "SURA ENGINE"
-        const val ENGINE_VERSION = "1.0.0"
+        const val ENGINE_VERSION = "2.0.0"
         const val RUNTIME_BACKEND = "libGDX 1.13.1 + Box2D + FreeType + Ashley ECS"
     }
 }
@@ -118,6 +120,7 @@ object EngineSettingsSerializer {
                     .put("gridSpacing", settings.layout.gridSpacing)
                     .put("snapToGrid", settings.layout.snapToGrid)
                     .put("snapStep", settings.layout.snapStep)
+                    .put("angleSnapDegrees", settings.layout.angleSnapDegrees)
                     .put("showCameraPreview", settings.layout.showCameraPreview),
             )
             .put(
@@ -128,7 +131,8 @@ object EngineSettingsSerializer {
                     .put("msaaSamples", settings.graphics.msaaSamples)
                     .put("showFpsOverlay", settings.graphics.showFpsOverlay)
                     .put("batterySaverInEditMode", settings.graphics.batterySaverInEditMode)
-                    .put("debugPhysicsOverlay", settings.graphics.debugPhysicsOverlay),
+                    .put("debugPhysicsOverlay", settings.graphics.debugPhysicsOverlay)
+                    .put("defaultPixelArtFilter", settings.graphics.defaultPixelArtFilter),
             )
             .put(
                 "input",
@@ -193,6 +197,7 @@ object EngineSettingsSerializer {
             s.layout.gridSpacing = l.float("gridSpacing", s.layout.gridSpacing)
             s.layout.snapToGrid = l.bool("snapToGrid", s.layout.snapToGrid)
             s.layout.snapStep = l.float("snapStep", s.layout.snapStep)
+            s.layout.angleSnapDegrees = l.float("angleSnapDegrees", s.layout.angleSnapDegrees)
             s.layout.showCameraPreview = l.bool("showCameraPreview", s.layout.showCameraPreview)
         }
         root.obj("graphics")?.let { g ->
@@ -202,6 +207,7 @@ object EngineSettingsSerializer {
             s.graphics.showFpsOverlay = g.bool("showFpsOverlay", s.graphics.showFpsOverlay)
             s.graphics.batterySaverInEditMode = g.bool("batterySaverInEditMode", s.graphics.batterySaverInEditMode)
             s.graphics.debugPhysicsOverlay = g.bool("debugPhysicsOverlay", s.graphics.debugPhysicsOverlay)
+            s.graphics.defaultPixelArtFilter = g.bool("defaultPixelArtFilter", s.graphics.defaultPixelArtFilter)
         }
         root.obj("input")?.let { i ->
             s.input.touchGizmoHitRadiusDp = i.int("touchGizmoHitRadiusDp", s.input.touchGizmoHitRadiusDp)

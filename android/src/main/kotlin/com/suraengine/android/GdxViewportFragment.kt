@@ -25,6 +25,7 @@ class GdxViewportFragment : AndroidFragmentApplication() {
 
     var onObjectLongPressed: ((String, Float, Float) -> Unit)? = null
     var onTelemetryUpdated: ((DebugStats) -> Unit)? = null
+    var onTransformLiveUpdated: (() -> Unit)? = null
 
     private var gdxInitialized: Boolean = false
 
@@ -55,6 +56,9 @@ class GdxViewportFragment : AndroidFragmentApplication() {
             },
             onStatsUpdated = { stats ->
                 activity?.runOnUiThread { onTelemetryUpdated?.invoke(stats) }
+            },
+            onTransformLiveUpdated = {
+                activity?.runOnUiThread { onTransformLiveUpdated?.invoke() }
             },
         )
         gdxApp = listener

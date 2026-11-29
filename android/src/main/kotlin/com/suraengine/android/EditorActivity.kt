@@ -28,10 +28,12 @@ import com.suraengine.core.components.ComponentRegistry
 import com.suraengine.core.engine.DebugStats
 import com.suraengine.core.engine.DimensionMode
 import com.suraengine.core.engine.EngineMode
+import com.suraengine.core.math.Vec3
 import com.suraengine.core.scripting.ScriptTemplates
+import com.suraengine.core.settings.EngineSettings
 import com.suraengine.editor.console.LogCategory
-import com.suraengine.editor.hierarchy.HierarchyRow
 import com.suraengine.editor.viewport.ToolMode
+import com.suraengine.editor.viewport.ViewportTab
 import com.suraengine.editor.workspace.BottomPanelTab
 import com.suraengine.editor.workspace.EditorWorkspace
 import com.suraengine.editor.workspace.LeftPanelTab
@@ -50,11 +52,16 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     private lateinit var bottomPanel: View
     private lateinit var paneHierarchy: View
     private lateinit var paneAssets: View
+    private lateinit var leftSplitDivider: View
     private lateinit var inspectorContainer: LinearLayout
     private lateinit var txtProjectSceneTitle: TextView
+    private lateinit var txtViewportFps: TextView
     private lateinit var txtDebugTelemetry: TextView
     private lateinit var txtTimelineStatus: TextView
+    private lateinit var txtStatusLeft: TextView
+    private lateinit var txtStatusRight: TextView
     private lateinit var timelineView: TimelineView
+    private lateinit var profilerGraph: ProfilerGraphView
 
     private lateinit var hierarchyAdapter: HierarchyAdapter
     private lateinit var assetAdapter: AssetAdapter
@@ -64,6 +71,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
     private var selectedAssetCategory: AssetCategory? = null
     private var assetSearchQuery: String = ""
+    private var leftSplitMode: Boolean = true
+    private var showingProjectSettingsTab: Boolean = false
     private var unsubscribeWorkspace: (() -> Unit)? = null
     private var unsubscribeConsole: (() -> Unit)? = null
 
@@ -74,8 +83,11 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             val importedPath = SafAssetImporter.importUriIntoProject(this, uri, project)
             if (importedPath != null) {
                 workspace.assetDatabase?.refresh()
+                TextureThumbnailCache.clear()
+                viewportFragment?.gdxApp?.invalidateTextureCache(importedPath)
                 workspace.console.success(LogCategory.ASSETS, "Imported via SAF: $importedPath")
                 refreshAssetsUi()
+                refreshInspectorUi()
             } else {
                 workspace.console.error(LogCategory.ASSETS, "Failed to read selected file from SAF.")
             }
@@ -107,6 +119,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 val (restored, _) = app.projectManager.restoreProjectFromZip(tmpZip, "Restored_${System.currentTimeMillis() % 1000}")
                 Files.deleteIfExists(tmpZip)
                 workspace.openProject(restored.rootDir)
+                TextureThumbnailCache.clear()
+                viewportFragment?.gdxApp?.invalidateTextureCache()
                 workspace.console.success(LogCategory.ENGINE, "Restored project '${restored.config.name}' from ZIP.")
             }.onFailure {
                 workspace.console.error(LogCategory.ENGINE, "Restore failed: ${it.message}")
@@ -125,6 +139,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         setupViewportFragment()
         setupTopMenus()
         setupToolbar()
+        setupViewportHeader()
         setupLeftPanel()
         setupRightPanel()
         setupBottomPanel()
@@ -147,11 +162,16 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         bottomPanel = findViewById(R.id.bottomPanel)
         paneHierarchy = findViewById(R.id.paneHierarchy)
         paneAssets = findViewById(R.id.paneAssets)
+        leftSplitDivider = findViewById(R.id.leftSplitDivider)
         inspectorContainer = findViewById(R.id.inspectorContainer)
         txtProjectSceneTitle = findViewById(R.id.txtProjectSceneTitle)
+        txtViewportFps = findViewById(R.id.txtViewportFps)
         txtDebugTelemetry = findViewById(R.id.txtDebugTelemetry)
         txtTimelineStatus = findViewById(R.id.txtTimelineStatus)
+        txtStatusLeft = findViewById(R.id.txtStatusLeft)
+        txtStatusRight = findViewById(R.id.txtStatusRight)
         timelineView = findViewById(R.id.timelineCanvasView)
+        profilerGraph = findViewById(R.id.profilerGraph)
     }
 
     private fun setupViewportFragment() {
@@ -168,6 +188,9 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             }
         }
         frag.onTelemetryUpdated = { stats -> updateDebugStats(stats) }
+        frag.onTransformLiveUpdated = {
+            if (!showingProjectSettingsTab) refreshInspectorUi()
+        }
         viewportFragment = frag
     }
 
@@ -225,15 +248,17 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 3, 2, "Toggle Bottom Panel")
                 menu.add(0, 4, 3, "Focus Camera on Selected")
                 menu.add(0, 5, 4, "Reset Viewport Camera")
+                menu.add(0, 6, 5, "Toggle Scene / Game View")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> togglePanel(leftPanel, R.id.splitterLeft)
                         2 -> togglePanel(rightPanel, R.id.splitterRight)
                         3 -> togglePanel(bottomPanel, R.id.splitterBottom)
                         4 -> viewportFragment?.gdxApp?.focusOnSelected()
-                        5 -> {
-                            workspace.camera2D.centerX = 0f; workspace.camera2D.centerY = 0f; workspace.camera2D.zoom = 1f
-                            workspace.camera3D.target = com.suraengine.core.math.Vec3.ZERO; workspace.camera3D.distance = 12f
+                        5 -> resetViewportCamera()
+                        6 -> {
+                            workspace.viewportTab = if (workspace.viewportTab == ViewportTab.SCENE) ViewportTab.GAME else ViewportTab.SCENE
+                            refreshViewportTabs()
                         }
                     }
                     true
@@ -245,15 +270,17 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.menuProject).setOnClickListener { v ->
             PopupMenu(this, v).apply {
                 menu.add(0, 1, 0, "Project Manager...")
-                menu.add(0, 2, 1, "Import Asset (SAF)...")
-                menu.add(0, 3, 2, "Validate Missing Assets")
-                menu.add(0, 4, 3, "Engine & Project Settings...")
+                menu.add(0, 2, 1, "Studio Asset Library (50+ Built-in)...")
+                menu.add(0, 3, 2, "Import Asset (SAF)...")
+                menu.add(0, 4, 3, "Validate Missing Assets")
+                menu.add(0, 5, 4, "Engine & Project Settings...")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openProjectHub()
-                        2 -> safImportAssetLauncher.launch(arrayOf("*/*"))
-                        3 -> runMissingAssetsCheck()
-                        4 -> SettingsDialogFragment().show(supportFragmentManager, "settings")
+                        2 -> openAssetLibrary()
+                        3 -> safImportAssetLauncher.launch(arrayOf("*/*"))
+                        4 -> runMissingAssetsCheck()
+                        5 -> SettingsDialogFragment().show(supportFragmentManager, "settings")
                     }
                     true
                 }
@@ -291,16 +318,20 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
         findViewById<View>(R.id.menuTools).setOnClickListener { v ->
             PopupMenu(this, v).apply {
-                menu.add(0, 1, 0, "New Java Script...")
-                menu.add(0, 2, 1, "AI Game Assistant...")
-                menu.add(0, 3, 2, "Open Animation Timeline")
-                menu.add(0, 4, 3, "Toggle Physics / Bounds Debug")
+                menu.add(0, 1, 0, "Studio Asset Library (50+ Assets)...")
+                menu.add(0, 2, 1, "New Java Script...")
+                menu.add(0, 3, 2, "AI Game Assistant...")
+                menu.add(0, 4, 3, "Open Animator Timeline")
+                menu.add(0, 5, 4, "Open Performance Profiler")
+                menu.add(0, 6, 5, "Toggle Physics / Bounds Debug")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
-                        1 -> promptNewScript()
-                        2 -> AiAssistantDialogFragment().show(supportFragmentManager, "ai")
-                        3 -> switchBottomTab(BottomPanelTab.TIMELINE)
-                        4 -> {
+                        1 -> openAssetLibrary()
+                        2 -> promptNewScript()
+                        3 -> AiAssistantDialogFragment().show(supportFragmentManager, "ai")
+                        4 -> switchBottomTab(BottomPanelTab.TIMELINE)
+                        5 -> switchBottomTab(BottomPanelTab.DEBUG)
+                        6 -> {
                             workspace.settings.graphics.debugPhysicsOverlay = !workspace.settings.graphics.debugPhysicsOverlay
                             workspace.notifyStateChanged()
                         }
@@ -313,20 +344,23 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
         findViewById<View>(R.id.menuHelp).setOnClickListener { v ->
             PopupMenu(this, v).apply {
-                menu.add(0, 1, 0, "Touch Controls Quick Reference")
-                menu.add(0, 2, 1, "About SURA ENGINE")
+                menu.add(0, 1, 0, "Touch & Gizmo Controls Guide")
+                menu.add(0, 2, 1, "About SURA ENGINE v${EngineSettings.ENGINE_VERSION}")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> AlertDialog.Builder(this@EditorActivity)
-                            .setTitle("SURA Touch Controls")
+                            .setTitle("SURA Touch & Gizmo Controls")
                             .setMessage(
                                 "• Single tap: Select object\n" +
                                     "• Double tap: Focus camera on object\n" +
                                     "• Long press object: Context menu\n" +
-                                    "• Drag gizmo handles: Move / Rotate / Scale\n" +
+                                    "• Move tool: Drag X/Y/Z arrows, XY plane square, or object directly\n" +
+                                    "• Rotate tool: Drag the circular rotation ring (15° snap supported)\n" +
+                                    "• Scale tool: Drag X/Y/Z square handles or center uniform scale\n" +
+                                    "• Rect tool: Drag corner or edge handles to resize bounds cleanly\n" +
                                     "• Drag empty viewport: Pan (2D) or Orbit (3D)\n" +
                                     "• Two-finger pinch: Zoom viewport\n" +
-                                    "• Long-press & drag asset onto viewport: Instantiate object",
+                                    "• Tap top-right XYZ compass: Focus selected / double-tap resets view",
                             )
                             .setPositiveButton("OK", null)
                             .show()
@@ -350,8 +384,23 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.btnToolMove).setOnClickListener { workspace.setTool(ToolMode.MOVE) }
         findViewById<View>(R.id.btnToolRotate).setOnClickListener { workspace.setTool(ToolMode.ROTATE) }
         findViewById<View>(R.id.btnToolScale).setOnClickListener { workspace.setTool(ToolMode.SCALE) }
+        findViewById<View>(R.id.btnToolRect).setOnClickListener { workspace.setTool(ToolMode.RECT) }
         findViewById<View>(R.id.btnToolTile).setOnClickListener {
             workspace.setTool(if (workspace.toolMode == ToolMode.TILE_PAINT) ToolMode.TILE_ERASE else ToolMode.TILE_PAINT)
+        }
+        findViewById<View>(R.id.btnSnapToggle).setOnClickListener {
+            workspace.settings.layout.snapToGrid = !workspace.settings.layout.snapToGrid
+            app.saveSettings()
+            workspace.console.info(
+                LogCategory.ENGINE,
+                if (workspace.settings.layout.snapToGrid) {
+                    "Grid & Angle Snapping ON (Step: ${workspace.settings.layout.snapStep}, Angle: ${workspace.settings.layout.angleSnapDegrees.toInt()}°)"
+                } else {
+                    "Grid & Angle Snapping OFF"
+                },
+            )
+            refreshToolbarHighlights()
+            findViewById<CheckBox>(R.id.chkSnapGrid).isChecked = workspace.settings.layout.snapToGrid
         }
 
         findViewById<View>(R.id.btnPlay).setOnClickListener { workspace.play() }
@@ -360,6 +409,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.btnRestart).setOnClickListener { workspace.restart() }
 
         findViewById<View>(R.id.btnDimSwitch).setOnClickListener { workspace.toggleDimensionMode() }
+        findViewById<View>(R.id.btnAssetLibrary).setOnClickListener { openAssetLibrary() }
         findViewById<View>(R.id.btnAndroidTarget).setOnClickListener {
             AndroidBuildDialogFragment().show(supportFragmentManager, "build")
         }
@@ -375,14 +425,64 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.btnToggleRight).setOnClickListener { togglePanel(rightPanel, R.id.splitterRight) }
     }
 
-    // ---- LEFT PANEL: HIERARCHY + ASSET BROWSER ----
+    // ---- VIEWPORT SCENE / GAME HEADER ----
+
+    private fun setupViewportHeader() {
+        findViewById<View>(R.id.tabViewportScene).setOnClickListener {
+            workspace.viewportTab = ViewportTab.SCENE
+            refreshViewportTabs()
+        }
+        findViewById<View>(R.id.tabViewportGame).setOnClickListener {
+            workspace.viewportTab = ViewportTab.GAME
+            refreshViewportTabs()
+        }
+        findViewById<View>(R.id.btnFocusSelected).setOnClickListener {
+            viewportFragment?.gdxApp?.focusOnSelected()
+        }
+        findViewById<View>(R.id.btnResetCamera).setOnClickListener {
+            resetViewportCamera()
+        }
+        refreshViewportTabs()
+    }
+
+    private fun resetViewportCamera() {
+        workspace.camera2D.centerX = 0f
+        workspace.camera2D.centerY = 0f
+        workspace.camera2D.zoom = 1f
+        workspace.camera3D.target = Vec3.ZERO
+        workspace.camera3D.yawDegrees = 45f
+        workspace.camera3D.pitchDegrees = 28f
+        workspace.camera3D.distance = 12f
+    }
+
+    private fun refreshViewportTabs() {
+        val isScene = workspace.viewportTab == ViewportTab.SCENE
+        val sceneTab = findViewById<TextView>(R.id.tabViewportScene)
+        val gameTab = findViewById<TextView>(R.id.tabViewportGame)
+        sceneTab.setBackgroundResource(if (isScene) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+        sceneTab.setTextColor(if (isScene) Color.WHITE else Color.parseColor("#99A6BA"))
+        gameTab.setBackgroundResource(if (!isScene) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+        gameTab.setTextColor(if (!isScene) Color.WHITE else Color.parseColor("#99A6BA"))
+    }
+
+    // ---- LEFT PANEL: STACKED HIERARCHY + VISUAL THUMBNAIL ASSETS ----
 
     private fun setupLeftPanel() {
-        findViewById<View>(R.id.tabHierarchy).setOnClickListener { switchLeftTab(LeftPanelTab.HIERARCHY) }
-        findViewById<View>(R.id.tabAssets).setOnClickListener { switchLeftTab(LeftPanelTab.ASSETS) }
+        findViewById<View>(R.id.tabHierarchy).setOnClickListener {
+            leftSplitMode = false
+            switchLeftTab(LeftPanelTab.HIERARCHY)
+        }
+        findViewById<View>(R.id.tabAssets).setOnClickListener {
+            leftSplitMode = false
+            switchLeftTab(LeftPanelTab.ASSETS)
+        }
+        findViewById<View>(R.id.btnLeftSplit).setOnClickListener {
+            leftSplitMode = !leftSplitMode
+            applyLeftPaneLayout()
+        }
 
         findViewById<View>(R.id.btnLeftPrimaryAction).setOnClickListener { v ->
-            if (workspace.leftTab == LeftPanelTab.HIERARCHY) {
+            if (leftSplitMode || workspace.leftTab == LeftPanelTab.HIERARCHY) {
                 PopupMenu(this, v).apply {
                     ObjectPreset.entries.forEachIndexed { idx, p -> menu.add(0, idx, idx, p.label) }
                     setOnMenuItemClickListener { item ->
@@ -393,16 +493,18 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 }
             } else {
                 PopupMenu(this, v).apply {
-                    menu.add(0, 1, 0, "Import File via SAF...")
-                    menu.add(0, 2, 1, "New Java Script...")
-                    menu.add(0, 3, 2, "New Folder...")
-                    menu.add(0, 4, 3, "Validate Missing Assets")
+                    menu.add(0, 1, 0, "Studio Asset Library (50+ Assets)...")
+                    menu.add(0, 2, 1, "Import File via SAF...")
+                    menu.add(0, 3, 2, "New Java Script...")
+                    menu.add(0, 4, 3, "New Folder...")
+                    menu.add(0, 5, 4, "Validate Missing Assets")
                     setOnMenuItemClickListener { item ->
                         when (item.itemId) {
-                            1 -> safImportAssetLauncher.launch(arrayOf("*/*"))
-                            2 -> promptNewScript()
-                            3 -> promptNewFolder()
-                            4 -> runMissingAssetsCheck()
+                            1 -> openAssetLibrary()
+                            2 -> safImportAssetLauncher.launch(arrayOf("*/*"))
+                            3 -> promptNewScript()
+                            4 -> promptNewFolder()
+                            5 -> runMissingAssetsCheck()
                         }
                         true
                     }
@@ -413,6 +515,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
         // Hierarchy RecyclerView
         hierarchyAdapter = HierarchyAdapter(
+            resolveObject = { id -> workspace.activeScene.getObject(id) },
             onSelect = { row -> workspace.selectSingle(row.id) },
             onToggleExpand = { row -> workspace.hierarchyModel.toggleExpanded(row.id); refreshHierarchyUi() },
             onToggleActive = { row -> workspace.toggleObjectActive(row.id) },
@@ -427,8 +530,9 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             refreshHierarchyUi()
         })
 
-        // Asset Browser RecyclerView & Category Filter Chips
+        // Asset Browser RecyclerView (with Real Decoded PNG Thumbnails!)
         assetAdapter = AssetAdapter(
+            projectRootProvider = { workspace.activeProject?.rootDir },
             onOpenAsset = { asset -> handleOpenAsset(asset) },
             onContextMenu = { anchor, asset -> showAssetContextMenu(anchor, asset) },
         )
@@ -443,9 +547,32 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         findViewById<View>(R.id.btnImportAsset).setOnClickListener {
             safImportAssetLauncher.launch(arrayOf("*/*"))
         }
+        findViewById<View>(R.id.btnOpenLibraryFromDock).setOnClickListener {
+            openAssetLibrary()
+        }
 
         populateAssetCategoryChips()
-        switchLeftTab(LeftPanelTab.HIERARCHY)
+        // Default to Split View (Hierarchy top + Assets bottom, matching the reference screenshot!)
+        leftSplitMode = true
+        applyLeftPaneLayout()
+    }
+
+    private fun applyLeftPaneLayout() {
+        val btnSplit = findViewById<TextView>(R.id.btnLeftSplit)
+        if (leftSplitMode) {
+            paneHierarchy.visibility = View.VISIBLE
+            paneAssets.visibility = View.VISIBLE
+            leftSplitDivider.visibility = View.VISIBLE
+            findViewById<View>(R.id.tabHierarchy).setBackgroundResource(R.drawable.bg_tab_active)
+            findViewById<View>(R.id.tabAssets).setBackgroundResource(R.drawable.bg_tab_active)
+            btnSplit.setBackgroundResource(R.drawable.bg_toolbar_btn_active)
+            btnSplit.setTextColor(Color.WHITE)
+        } else {
+            leftSplitDivider.visibility = View.GONE
+            btnSplit.setBackgroundResource(R.drawable.bg_toolbar_btn)
+            btnSplit.setTextColor(Color.parseColor("#99A6BA"))
+            switchLeftTab(workspace.leftTab)
+        }
     }
 
     private fun populateAssetCategoryChips() {
@@ -455,11 +582,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         val categories: List<Pair<String, AssetCategory?>> = listOf("All" to null) +
             listOf(
                 AssetCategory.TEXTURES,
-                AssetCategory.SPRITES,
                 AssetCategory.AUDIO,
-                AssetCategory.FONTS,
                 AssetCategory.MODELS,
-                AssetCategory.MATERIALS,
                 AssetCategory.SCRIPTS,
                 AssetCategory.SCENES,
                 AssetCategory.PREFABS,
@@ -468,11 +592,11 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         for ((label, cat) in categories) {
             val chip = TextView(this).apply {
                 text = label
-                textSize = 10f
-                setTextColor(Color.parseColor("#E0E5EC"))
+                textSize = 9.5f
+                setTextColor(if (selectedAssetCategory == cat) Color.WHITE else Color.parseColor("#CBD5E1"))
                 setBackgroundResource(if (selectedAssetCategory == cat) R.drawable.bg_toolbar_btn_active else R.drawable.bg_toolbar_btn)
-                setPadding((6 * d).toInt(), (2 * d).toInt(), (6 * d).toInt(), (2 * d).toInt())
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (22 * d).toInt()).apply {
+                setPadding((6 * d).toInt(), (1 * d).toInt(), (6 * d).toInt(), (1 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (20 * d).toInt()).apply {
                     marginEnd = (3 * d).toInt()
                 }
                 setOnClickListener {
@@ -485,27 +609,51 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         }
     }
 
-    // ---- RIGHT PANEL: INSPECTOR ----
+    // ---- RIGHT PANEL: INSPECTOR | PROJECT SETTINGS ----
 
     private fun setupRightPanel() {
-        findViewById<View>(R.id.btnAddComponent).setOnClickListener {
-            val selected = workspace.primarySelectedObject ?: return@setOnClickListener
-            val addable = ComponentRegistry.DEFAULT.listAddable()
-            AlertDialog.Builder(this)
-                .setTitle("Add Component to ${selected.name}")
-                .setItems(addable.map { "${it.displayName}  (${it.category.name})" }.toTypedArray()) { _, which ->
-                    val desc = addable[which]
-                    val comp = desc.factory()
-                    if (selected.addComponent(comp)) {
-                        workspace.markDirty("Added ${comp.typeId}")
-                        workspace.notifyStateChanged()
-                    }
-                }
-                .show()
+        findViewById<View>(R.id.tabInspector).setOnClickListener {
+            showingProjectSettingsTab = false
+            refreshRightTabs()
+            refreshInspectorUi()
         }
+        findViewById<View>(R.id.tabProjectSettings).setOnClickListener {
+            showingProjectSettingsTab = true
+            refreshRightTabs()
+            refreshInspectorUi()
+        }
+        findViewById<View>(R.id.btnAddComponent).setOnClickListener {
+            promptAddComponent()
+        }
+        refreshRightTabs()
     }
 
-    // ---- BOTTOM PANEL: CONSOLE / FILES / TIMELINE / DEBUG / BUILD LOGS ----
+    private fun refreshRightTabs() {
+        val tabInsp = findViewById<TextView>(R.id.tabInspector)
+        val tabProj = findViewById<TextView>(R.id.tabProjectSettings)
+        tabInsp.setBackgroundResource(if (!showingProjectSettingsTab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+        tabInsp.setTextColor(if (!showingProjectSettingsTab) Color.WHITE else Color.parseColor("#99A6BA"))
+        tabProj.setBackgroundResource(if (showingProjectSettingsTab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+        tabProj.setTextColor(if (showingProjectSettingsTab) Color.WHITE else Color.parseColor("#99A6BA"))
+    }
+
+    private fun promptAddComponent() {
+        val selected = workspace.primarySelectedObject ?: return
+        val addable = ComponentRegistry.DEFAULT.listAddable()
+        AlertDialog.Builder(this)
+            .setTitle("Add Component to ${selected.name}")
+            .setItems(addable.map { "${it.displayName}  (${it.category.name})" }.toTypedArray()) { _, which ->
+                val desc = addable[which]
+                val comp = desc.factory()
+                if (selected.addComponent(comp)) {
+                    workspace.markDirty("Added ${comp.typeId}")
+                    workspace.notifyStateChanged()
+                }
+            }
+            .show()
+    }
+
+    // ---- BOTTOM PANEL: CONSOLE / ANIMATOR / PROFILER / BUILD LOGS / FILES ----
 
     private fun setupBottomPanel() {
         findViewById<View>(R.id.tabConsole).setOnClickListener { switchBottomTab(BottomPanelTab.CONSOLE) }
@@ -533,6 +681,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         }
 
         filesAdapter = AssetAdapter(
+            projectRootProvider = { workspace.activeProject?.rootDir },
             onOpenAsset = { handleOpenAsset(it) },
             onContextMenu = { anchor, asset -> showAssetContextMenu(anchor, asset) },
         )
@@ -586,7 +735,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             refreshAssetsUi()
         }
 
-        // Debug Checkboxes
+        // Profiler / Debug Checkboxes
         findViewById<CheckBox>(R.id.chkPhysicsDebug).apply {
             isChecked = workspace.settings.graphics.debugPhysicsOverlay
             setOnCheckedChangeListener { _, checked -> workspace.settings.graphics.debugPhysicsOverlay = checked }
@@ -597,7 +746,10 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         }
         findViewById<CheckBox>(R.id.chkSnapGrid).apply {
             isChecked = workspace.settings.layout.snapToGrid
-            setOnCheckedChangeListener { _, checked -> workspace.settings.layout.snapToGrid = checked }
+            setOnCheckedChangeListener { _, checked ->
+                workspace.settings.layout.snapToGrid = checked
+                refreshToolbarHighlights()
+            }
         }
 
         switchBottomTab(BottomPanelTab.CONSOLE)
@@ -665,7 +817,17 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         val dirtyMark = if (workspace.isDirty) " *" else ""
         txtProjectSceneTitle.text = "$projName / ${workspace.activeScene.name}$dirtyMark"
 
+        val modeLabel = when (workspace.engineMode) {
+            EngineMode.PLAY -> "Playing"
+            EngineMode.PAUSED -> "Paused"
+            EngineMode.EDIT -> if (workspace.isDirty) "Modified" else "Ready"
+        }
+        val selName = workspace.primarySelectedObject?.name?.let { " · Selected: $it" } ?: ""
+        txtStatusLeft.text = "$modeLabel · ${workspace.activeScene.objects.size} Objects$selName"
+        txtStatusRight.text = "SURA ENGINE v${EngineSettings.ENGINE_VERSION} · Build for Android"
+
         refreshToolbarHighlights()
+        refreshViewportTabs()
         refreshHierarchyUi()
         refreshAssetsUi()
         refreshInspectorUi()
@@ -674,15 +836,21 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
     private fun refreshToolbarHighlights() {
         fun styleTool(id: Int, active: Boolean) {
-            findViewById<View>(id).setBackgroundResource(
+            val view = findViewById<TextView>(id)
+            view.setBackgroundResource(
                 if (active) R.drawable.bg_toolbar_btn_active else R.drawable.bg_toolbar_btn,
             )
+            if (id != R.id.btnPlay && id != R.id.btnAndroidTarget && id != R.id.btnAssetLibrary) {
+                view.setTextColor(if (active) Color.WHITE else Color.parseColor("#E6ECF5"))
+            }
         }
         styleTool(R.id.btnToolSelect, workspace.toolMode == ToolMode.SELECT)
         styleTool(R.id.btnToolMove, workspace.toolMode == ToolMode.MOVE)
         styleTool(R.id.btnToolRotate, workspace.toolMode == ToolMode.ROTATE)
         styleTool(R.id.btnToolScale, workspace.toolMode == ToolMode.SCALE)
+        styleTool(R.id.btnToolRect, workspace.toolMode == ToolMode.RECT)
         styleTool(R.id.btnToolTile, workspace.toolMode == ToolMode.TILE_PAINT || workspace.toolMode == ToolMode.TILE_ERASE)
+        styleTool(R.id.btnSnapToggle, workspace.settings.layout.snapToGrid)
         styleTool(R.id.btnPlay, workspace.engineMode == EngineMode.PLAY)
         styleTool(R.id.btnPause, workspace.engineMode == EngineMode.PAUSED)
 
@@ -703,14 +871,46 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     }
 
     private fun refreshInspectorUi() {
-        InspectorPanelBuilder.populate(
-            context = this,
-            container = inspectorContainer,
-            workspace = workspace,
-            selected = workspace.primarySelectedObject,
-            onOpenScript = { path -> ScriptEditorDialogFragment.newInstance(path).show(supportFragmentManager, "script") },
-            onMutated = { refreshHierarchyUi() },
-        )
+        if (showingProjectSettingsTab) {
+            InspectorPanelBuilder.populateProjectSettings(
+                context = this,
+                container = inspectorContainer,
+                workspace = workspace,
+                onSaveSettings = { app.saveSettings() },
+                onRequestColorPick = { cur, onPicked ->
+                    ColorPickerDialogFragment.newInstance(cur).apply {
+                        onColorSelected = onPicked
+                    }.show(supportFragmentManager, "color_picker")
+                },
+                onMutated = { refreshToolbarHighlights() },
+            )
+        } else {
+            InspectorPanelBuilder.populate(
+                context = this,
+                container = inspectorContainer,
+                workspace = workspace,
+                selected = workspace.primarySelectedObject,
+                onOpenScript = { path -> ScriptEditorDialogFragment.newInstance(path).show(supportFragmentManager, "script") },
+                onRequestAddComponent = { promptAddComponent() },
+                onRequestTexturePick = { currentPath, onPicked ->
+                    TexturePickerDialogFragment.newInstance(currentPath).apply {
+                        onTextureSelected = { picked ->
+                            viewportFragment?.gdxApp?.invalidateTextureCache(picked)
+                            onPicked(picked)
+                        }
+                        onRequestImportImage = {
+                            safImportAssetLauncher.launch(arrayOf("image/*"))
+                        }
+                    }.show(supportFragmentManager, "texture_picker")
+                },
+                onRequestColorPick = { currentColor, onPicked ->
+                    ColorPickerDialogFragment.newInstance(currentColor).apply {
+                        onColorSelected = onPicked
+                    }.show(supportFragmentManager, "color_picker")
+                },
+                onMutated = { refreshHierarchyUi() },
+            )
+        }
     }
 
     private fun refreshConsoleUi() {
@@ -719,16 +919,23 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     }
 
     private fun updateDebugStats(stats: DebugStats) {
+        val dim = if (workspace.dimensionMode == DimensionMode.MODE_2D) "2D" else "3D"
+        val viewLabel = if (workspace.viewportTab == ViewportTab.GAME) "GAME" else workspace.toolMode.name
+        txtViewportFps.text = "${stats.fps} FPS · $dim · $viewLabel"
+
         txtDebugTelemetry.text = String.format(
-            "FPS: %d | Frame: %.1f ms | Objects: %d | Active Comps: %d | Draw Calls: %d | Box2D Bodies: %d | Heap: %.1f MB",
+            "FPS: %d | %.1f ms | Objs: %d | Draws: %d\nTex: %d (%d KB) | Box2D: %d | Heap: %.1f MB",
             stats.fps,
             stats.frameTimeMs,
             stats.entityCount,
-            stats.activeComponentCount,
             stats.drawCalls,
+            stats.loadedTextures,
+            stats.textureMemoryKb,
             stats.physicsBodies2D,
             stats.usedMemoryMb,
         )
+        profilerGraph.pushSample(stats.fps)
+
         if (workspace.timeline.isPlaying) {
             timelineView.playheadSeconds = workspace.timeline.currentTimeSeconds
             txtTimelineStatus.text = String.format(
@@ -743,14 +950,16 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
     private fun switchLeftTab(tab: LeftPanelTab) {
         workspace.leftTab = tab
-        paneHierarchy.visibility = if (tab == LeftPanelTab.HIERARCHY) View.VISIBLE else View.GONE
-        paneAssets.visibility = if (tab == LeftPanelTab.ASSETS) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tabHierarchy).setBackgroundResource(
-            if (tab == LeftPanelTab.HIERARCHY) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive,
-        )
-        findViewById<View>(R.id.tabAssets).setBackgroundResource(
-            if (tab == LeftPanelTab.ASSETS) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive,
-        )
+        if (!leftSplitMode) {
+            paneHierarchy.visibility = if (tab == LeftPanelTab.HIERARCHY) View.VISIBLE else View.GONE
+            paneAssets.visibility = if (tab == LeftPanelTab.ASSETS) View.VISIBLE else View.GONE
+            findViewById<View>(R.id.tabHierarchy).setBackgroundResource(
+                if (tab == LeftPanelTab.HIERARCHY) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive,
+            )
+            findViewById<View>(R.id.tabAssets).setBackgroundResource(
+                if (tab == LeftPanelTab.ASSETS) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive,
+            )
+        }
     }
 
     private fun switchBottomTab(tab: BottomPanelTab) {
@@ -769,7 +978,9 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             BottomPanelTab.BUILD_LOGS to R.id.tabBuildLogs,
         )
         for ((t, id) in tabMap) {
-            findViewById<View>(id).setBackgroundResource(if (t == tab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+            val tv = findViewById<TextView>(id)
+            tv.setBackgroundResource(if (t == tab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+            tv.setTextColor(if (t == tab) Color.WHITE else Color.parseColor("#99A6BA"))
         }
     }
 
@@ -777,6 +988,15 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         val visible = panel.visibility == View.VISIBLE
         panel.visibility = if (visible) View.GONE else View.VISIBLE
         findViewById<View>(splitterId).visibility = panel.visibility
+    }
+
+    private fun openAssetLibrary() {
+        AssetLibraryDialogFragment().apply {
+            onAssetsChanged = {
+                TextureThumbnailCache.clear()
+                refreshAllUi()
+            }
+        }.show(supportFragmentManager, "asset_library")
     }
 
     private fun showObjectContextMenu(anchor: View, objectId: String, currentName: String) {
@@ -822,14 +1042,17 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 switchBottomTab(BottomPanelTab.TIMELINE)
             }
             else -> {
-                workspace.instantiateAssetAt(asset.relativePath, com.suraengine.core.math.Vec3.ZERO)
+                workspace.instantiateAssetAt(
+                    asset.relativePath,
+                    Vec3(workspace.camera2D.centerX, workspace.camera2D.centerY, 0f),
+                )
             }
         }
     }
 
     private fun showAssetContextMenu(anchor: View, asset: AssetMetadata) {
         PopupMenu(this, anchor).apply {
-            menu.add(0, 1, 0, "Open / Instantiate")
+            menu.add(0, 1, 0, "Open / Spawn into Scene")
             menu.add(0, 2, 1, "Rename...")
             menu.add(0, 3, 2, "Metadata Info")
             menu.add(0, 4, 3, "Delete")
@@ -844,6 +1067,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                             .setPositiveButton("Rename") { _, _ ->
                                 runCatching {
                                     workspace.assetDatabase?.renameAsset(asset.relativePath, edt.text.toString())
+                                    TextureThumbnailCache.clear()
                                     refreshAssetsUi()
                                 }
                             }
@@ -851,10 +1075,12 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                             .show()
                     }
                     3 -> {
+                        val dims = TextureThumbnailCache.getDimensionsLabel(workspace.activeProject?.rootDir, asset.relativePath)
+                        val dimLine = if (dims.isNotBlank()) "\nDimensions: $dims px" else ""
                         AlertDialog.Builder(this@EditorActivity)
                             .setTitle(asset.name)
                             .setMessage(
-                                "Path: ${asset.relativePath}\nCategory: ${asset.category.displayName}\nSize: ${asset.sizeBytes} bytes\nExtension: .${asset.extension}",
+                                "Path: ${asset.relativePath}\nCategory: ${asset.category.displayName}\nSize: ${asset.sizeBytes} bytes$dimLine\nExtension: .${asset.extension}",
                             )
                             .setPositiveButton("OK", null)
                             .show()
@@ -864,6 +1090,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                             .setTitle("Delete '${asset.name}'?")
                             .setPositiveButton("Delete") { _, _ ->
                                 workspace.assetDatabase?.deleteAsset(asset.relativePath)
+                                TextureThumbnailCache.clear()
+                                viewportFragment?.gdxApp?.invalidateTextureCache(asset.relativePath)
                                 refreshAssetsUi()
                             }
                             .setNegativeButton("Cancel", null)
@@ -953,7 +1181,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     }
 
     private fun promptNewFolder() {
-        val edt = EditText(this).apply { hint = "e.g. Textures/Characters" }
+        val edt = EditText(this).apply { hint = "e.g. Assets/Textures/Custom" }
         AlertDialog.Builder(this)
             .setTitle("Create Folder")
             .setView(edt)

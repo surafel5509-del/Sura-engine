@@ -21,6 +21,8 @@ data class DebugStats(
     val drawCalls: Int = 0,
     val physicsBodies2D: Int = 0,
     val usedMemoryMb: Float = 0f,
+    val loadedTextures: Int = 0,
+    val textureMemoryKb: Int = 0,
 )
 
 class EngineClock(
