@@ -197,11 +197,11 @@ class ProjectManager(private val workspaceRoot: Path) {
         val projFile = projectDir.resolve(ProjectDirectoryLayout.PROJECT_FILE)
         require(Files.exists(projFile)) { "Missing ${ProjectDirectoryLayout.PROJECT_FILE} in $projectDir" }
         ensureDirectoryLayout(projectDir)
-        val config = ProjectSerializer.fromJson(Files.readString(projFile, StandardCharsets.UTF_8))
+        val config = ProjectSerializer.fromJson(String(Files.readAllBytes(projFile), StandardCharsets.UTF_8))
         val project = SuraProject(projectDir, config, config.startupScenePath)
         val sceneFile = project.resolve(config.startupScenePath)
         val scene = if (Files.exists(sceneFile)) {
-            SceneSerializer.fromJson(Files.readString(sceneFile, StandardCharsets.UTF_8))
+            SceneSerializer.fromJson(String(Files.readAllBytes(sceneFile), StandardCharsets.UTF_8))
         } else {
             Scene(name = "MainScene", dimensionMode = config.defaultDimensionMode).also {
                 saveScene(project, it, config.startupScenePath)
@@ -230,7 +230,7 @@ class ProjectManager(private val workspaceRoot: Path) {
         val sceneFile = project.resolve(relativePath)
         require(Files.exists(sceneFile)) { "Scene file not found: $relativePath" }
         project.activeScenePath = relativePath
-        return SceneSerializer.fromJson(Files.readString(sceneFile, StandardCharsets.UTF_8))
+        return SceneSerializer.fromJson(String(Files.readAllBytes(sceneFile), StandardCharsets.UTF_8))
     }
 
     fun saveProjectAs(source: SuraProject, activeScene: Scene, newName: String): Pair<SuraProject, Scene> {
@@ -277,7 +277,7 @@ class ProjectManager(private val workspaceRoot: Path) {
         }
         if (!Files.exists(normalizedTarget)) return false
         Files.walk(normalizedTarget).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
-        val recents = listRecentProjects().filterNot { Path.of(it.path).normalize() == normalizedTarget }
+        val recents = listRecentProjects().filterNot { java.nio.file.Paths.get(it.path).normalize() == normalizedTarget }
         writeRecents(recents)
         return true
     }
@@ -290,7 +290,7 @@ class ProjectManager(private val workspaceRoot: Path) {
                 val projFile = dir.resolve(ProjectDirectoryLayout.PROJECT_FILE)
                 if (Files.exists(projFile)) {
                     runCatching {
-                        ProjectSerializer.fromJson(Files.readString(projFile, StandardCharsets.UTF_8))
+                        ProjectSerializer.fromJson(String(Files.readAllBytes(projFile), StandardCharsets.UTF_8))
                     }.onSuccess { result.add(it) }
                 }
             }
@@ -301,10 +301,10 @@ class ProjectManager(private val workspaceRoot: Path) {
     fun listRecentProjects(): List<RecentProjectEntry> {
         if (!Files.exists(recentIndexFile)) return emptyList()
         return runCatching {
-            val obj = JsonCodec.parseObject(Files.readString(recentIndexFile, StandardCharsets.UTF_8))
+            val obj = JsonCodec.parseObject(String(Files.readAllBytes(recentIndexFile), StandardCharsets.UTF_8))
             obj.array("recent")?.items?.mapNotNull { it as? JsonValue.JObject }?.mapNotNull { item ->
                 val pathStr = item.string("path")
-                if (!Files.exists(Path.of(pathStr).resolve(ProjectDirectoryLayout.PROJECT_FILE))) return@mapNotNull null
+                if (!Files.exists(java.nio.file.Paths.get(pathStr).resolve(ProjectDirectoryLayout.PROJECT_FILE))) return@mapNotNull null
                 RecentProjectEntry(
                     id = item.string("id"),
                     name = item.string("name"),
@@ -346,7 +346,7 @@ class ProjectManager(private val workspaceRoot: Path) {
                 .orElse(null)
         } ?: return null
         return runCatching {
-            latest to SceneSerializer.fromJson(Files.readString(latest, StandardCharsets.UTF_8))
+            latest to SceneSerializer.fromJson(String(Files.readAllBytes(latest), StandardCharsets.UTF_8))
         }.getOrNull()
     }
 
@@ -559,7 +559,7 @@ class ProjectManager(private val workspaceRoot: Path) {
 
     private fun recordRecent(project: SuraProject) {
         val current = listRecentProjects().filterNot {
-            Path.of(it.path).normalize() == project.rootDir.normalize()
+            java.nio.file.Paths.get(it.path).normalize() == project.rootDir.normalize()
         }.toMutableList()
         current.add(
             0,
@@ -592,7 +592,7 @@ class ProjectManager(private val workspaceRoot: Path) {
     private fun atomicWrite(target: Path, content: String) {
         Files.createDirectories(target.parent)
         val tmp = target.parent.resolve("${target.fileName}.tmp")
-        Files.writeString(tmp, content, StandardCharsets.UTF_8)
+        Files.write(tmp, (content).toByteArray(StandardCharsets.UTF_8))
         Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
     }
 

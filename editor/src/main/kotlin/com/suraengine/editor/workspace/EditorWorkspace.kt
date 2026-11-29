@@ -137,7 +137,7 @@ class EditorWorkspace(
     fun openOrCreateDefaultProject(): SuraProject {
         val recents = projectManager.listRecentProjects()
         if (recents.isNotEmpty()) {
-            val first = Path.of(recents.first().path)
+            val first = java.nio.file.Paths.get(recents.first().path)
             if (Files.exists(first)) {
                 return openProject(first)
             }
@@ -499,7 +499,7 @@ class EditorWorkspace(
             }
             AssetCategory.PREFABS -> {
                 val project = activeProject ?: return null
-                val json = Files.readString(project.resolve(relativePath), StandardCharsets.UTF_8)
+                val json = String(Files.readAllBytes(project.resolve(relativePath)), StandardCharsets.UTF_8)
                 val prefab = SceneSerializer.prefabFromJson(json)
                 val inst = prefab.instantiateInto(editorScene, position = worldPos)
                 if (inst != null) {
@@ -584,7 +584,7 @@ class EditorWorkspace(
         val rel = "Prefabs/${target.name.replace(Regex("[^A-Za-z0-9_\\-]"), "_")}.suraprefab.json"
         val file = project.resolve(rel)
         Files.createDirectories(file.parent)
-        Files.writeString(file, SceneSerializer.prefabToJson(prefab), StandardCharsets.UTF_8)
+        Files.write(file, (SceneSerializer.prefabToJson(prefab)).toByteArray(StandardCharsets.UTF_8))
         assetDatabase?.refresh()
         console.success(LogCategory.ASSETS, "Saved prefab: $rel")
         return rel

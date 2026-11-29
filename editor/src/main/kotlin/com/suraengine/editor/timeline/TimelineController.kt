@@ -38,7 +38,7 @@ class TimelineController {
 
     fun loadClip(project: SuraProject, relativePath: String): AnimationClip {
         val file = project.resolve(relativePath)
-        val clip = AnimationSerializer.fromJson(Files.readString(file, StandardCharsets.UTF_8))
+        val clip = AnimationSerializer.fromJson(String(Files.readAllBytes(file), StandardCharsets.UTF_8))
         activeClip = clip
         activeClipRelativePath = relativePath
         currentTimeSeconds = 0f
@@ -50,7 +50,7 @@ class TimelineController {
     fun saveClip(project: SuraProject, relativePath: String = activeClipRelativePath ?: "Assets/Animations/${activeClip.name}.suraanim.json"): String {
         val file = project.resolve(relativePath)
         Files.createDirectories(file.parent)
-        Files.writeString(file, AnimationSerializer.toJson(activeClip), StandardCharsets.UTF_8)
+        Files.write(file, (AnimationSerializer.toJson(activeClip)).toByteArray(StandardCharsets.UTF_8))
         activeClipRelativePath = relativePath
         notifyChanged()
         return relativePath

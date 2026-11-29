@@ -50,7 +50,7 @@ class ProjectHubDialogFragment : DialogFragment() {
         adapter = ProjectListAdapter(
             onOpen = { entry ->
                 runCatching {
-                    app.workspace.openProject(Path.of(entry.path))
+                    app.workspace.openProject(java.nio.file.Paths.get(entry.path))
                     dismiss()
                 }.onFailure {
                     app.workspace.console.error(LogCategory.ENGINE, "Open project failed: ${it.message}")
@@ -93,7 +93,7 @@ class ProjectHubDialogFragment : DialogFragment() {
             menu.add(0, 3, 2, "Rename")
             menu.add(0, 4, 3, "Delete...")
             setOnMenuItemClickListener { item ->
-                val path = Path.of(entry.path)
+                val path = java.nio.file.Paths.get(entry.path)
                 when (item.itemId) {
                     1 -> {
                         app.workspace.openProject(path)

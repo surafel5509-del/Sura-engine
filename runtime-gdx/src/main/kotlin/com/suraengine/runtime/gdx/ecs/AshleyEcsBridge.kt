@@ -186,7 +186,7 @@ class AshleyEcsBridge(
                         console.warn(LogCategory.SCRIPT, "Missing script '${sc.scriptAssetPath}' on '${go.name}'.")
                         continue
                     }
-                    val code = Files.readString(file, StandardCharsets.UTF_8)
+                    val code = String(Files.readAllBytes(file), StandardCharsets.UTF_8)
                     val (compiled, diags) = interpreter.compile(code)
                     if (compiled == null) {
                         diags.forEach { console.error(LogCategory.SCRIPT, "${sc.scriptAssetPath}:${it.line} ${it.message}") }
@@ -203,7 +203,7 @@ class AshleyEcsBridge(
                 val clipFile = runCatching { project.resolve(animator.animationClipPath) }.getOrNull()
                 if (clipFile != null && Files.exists(clipFile)) {
                     runCatching {
-                        val clip = AnimationSerializer.fromJson(Files.readString(clipFile, StandardCharsets.UTF_8))
+                        val clip = AnimationSerializer.fromJson(String(Files.readAllBytes(clipFile), StandardCharsets.UTF_8))
                         animator.currentTime = 0f
                         animator.isPlaying = animator.playOnAwake
                         entity.add(RuntimeAnimatorEcsComponent(clip, animator))

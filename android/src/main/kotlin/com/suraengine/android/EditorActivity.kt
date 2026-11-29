@@ -942,7 +942,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 val file = project.resolve(rel)
                 Files.createDirectories(file.parent)
                 if (!Files.exists(file)) {
-                    Files.writeString(file, ScriptTemplates.emptyBehaviour(cls), StandardCharsets.UTF_8)
+                    Files.write(file, (ScriptTemplates.emptyBehaviour(cls)).toByteArray(StandardCharsets.UTF_8))
                 }
                 workspace.assetDatabase?.refresh()
                 refreshAssetsUi()

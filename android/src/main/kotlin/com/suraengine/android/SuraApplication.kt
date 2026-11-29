@@ -66,13 +66,13 @@ class SuraApplication : Application() {
     private fun loadSettings(): EngineSettings {
         if (!Files.exists(settingsFile)) return EngineSettings()
         return runCatching {
-            EngineSettingsSerializer.fromJson(Files.readString(settingsFile, StandardCharsets.UTF_8))
+            EngineSettingsSerializer.fromJson(String(Files.readAllBytes(settingsFile), StandardCharsets.UTF_8))
         }.getOrDefault(EngineSettings())
     }
 
     fun saveSettings() {
         runCatching {
-            Files.writeString(settingsFile, EngineSettingsSerializer.toJson(settings), StandardCharsets.UTF_8)
+            Files.write(settingsFile, (EngineSettingsSerializer.toJson(settings)).toByteArray(StandardCharsets.UTF_8))
         }
     }
 }

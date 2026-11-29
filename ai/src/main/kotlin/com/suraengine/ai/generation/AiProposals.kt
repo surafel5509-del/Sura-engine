@@ -113,7 +113,7 @@ object ProposalApplicator {
                 }
                 val dest = project.resolve(fw.relativePath)
                 Files.createDirectories(dest.parent)
-                Files.writeString(dest, fw.content, StandardCharsets.UTF_8)
+                Files.write(dest, (fw.content).toByteArray(StandardCharsets.UTF_8))
                 written.add(fw.relativePath)
             }
             workspace.assetDatabase?.refresh()

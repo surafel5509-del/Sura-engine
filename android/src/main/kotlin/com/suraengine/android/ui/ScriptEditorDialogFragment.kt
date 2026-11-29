@@ -62,7 +62,7 @@ class ScriptEditorDialogFragment : DialogFragment() {
         val initialCode = if (project != null) {
             val file = project.resolve(relativePath)
             if (Files.exists(file)) {
-                Files.readString(file, StandardCharsets.UTF_8)
+                String(Files.readAllBytes(file), StandardCharsets.UTF_8)
             } else {
                 val cls = relativePath.substringAfterLast('/').substringBeforeLast('.').ifBlank { "CustomBehaviour" }
                 ScriptTemplates.emptyBehaviour(cls)
@@ -159,7 +159,7 @@ class ScriptEditorDialogFragment : DialogFragment() {
         val project = app.workspace.activeProject ?: return
         val dest = project.resolve(relativePath)
         Files.createDirectories(dest.parent)
-        Files.writeString(dest, edtCode.text.toString(), StandardCharsets.UTF_8)
+        Files.write(dest, (edtCode.text.toString()).toByteArray(StandardCharsets.UTF_8))
         app.workspace.assetDatabase?.refresh()
         app.workspace.console.success(LogCategory.SCRIPT, "Saved script $relativePath")
         refreshDiagnostics()

@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -27,13 +27,23 @@ jobs:
           gradle-version: 8.11.1
 
       - name: Run Unit Tests
-        run: gradle :core:test :editor:test :ai:test :build-pipeline:test --info --stacktrace
+        run: gradle :core:test :editor:test :ai:test :build-pipeline:test --stacktrace
 
       - name: Compile libGDX Runtime Module
         run: gradle :runtime-gdx:compileKotlin --stacktrace
 
       - name: Assemble Android Editor Debug APK
-        run: gradle :android:assembleDebug --stacktrace
+        run: |
+          set +e
+          gradle :android:assembleDebug --stacktrace 2>&1 | tee /tmp/android-build.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== Capturing failure diagnostics as annotations ==="
+            grep -E "(^e: |^FAILURE:|^> |Execution failed|error:|Unresolved|Exception:)" /tmp/android-build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$EXIT_CODE"
+          fi
 
       - name: Verify APK Artifact & Native libGDX ABIs
         run: |
