@@ -59,44 +59,48 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run Real Android 8.0 (API 26) Emulator Launch & Runtime Test
+      - name: Run Real Android 9 (API 28) Emulator Launch & Runtime Test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 26
+          api-level: 28
           arch: x86_64
           target: default
           profile: pixel
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            set +e
-            APK_FILE=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
-            echo "Installing $APK_FILE..."
-            adb install -r "$APK_FILE"
-            INSTALL_RC=$?
-            if [ "$INSTALL_RC" -ne 0 ]; then
-              echo "::error title=ADB Install Failed::adb install returned $INSTALL_RC"
-              exit 1
-            fi
-            adb logcat -c
-            echo "Launching com.suraengine.android/.EditorActivity..."
-            adb shell am start -W -n com.suraengine.android/.EditorActivity
-            sleep 10
-            PID=$(adb shell pidof com.suraengine.android | tr -d '\r\n')
-            adb logcat -d > /tmp/full-logcat.txt
-            CRASHES=$(grep -E -A 35 "(FATAL EXCEPTION|AndroidRuntime|Fatal signal|GdxRuntimeException|UnsatisfiedLinkError|NoSuchMethodError|InflateException|ClassNotFoundException)" /tmp/full-logcat.txt | head -n 80)
-            echo "=== PID AFTER 10s: '$PID' ==="
-            echo "=== CRASH CHECK ==="
-            echo "$CRASHES"
-            if [ -z "$PID" ] || echo "$CRASHES" | grep -qE "(FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|InflateException)"; then
-              SUMMARY=$(echo "$CRASHES" | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
-              if [ -z "$SUMMARY" ]; then
-                SUMMARY=$(grep -E "(suraengine|AndroidRuntime|GLSurface|EGL|Gdx|libgdx|System\.err)" /tmp/full-logcat.txt | tail -n 50 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            bash -c '
+              set +e
+              APK_FILE=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
+              echo "Installing $APK_FILE..."
+              INSTALL_OUT=$(adb install -r "$APK_FILE" 2>&1)
+              INSTALL_RC=$?
+              echo "$INSTALL_OUT"
+              if [ "$INSTALL_RC" -ne 0 ]; then
+                echo "::error title=ADB Install Failed::$INSTALL_OUT"
+                exit 1
               fi
-              echo "::error title=Emulator Runtime Crash (PID=$PID)::$SUMMARY"
-              exit 1
-            fi
-            echo "::notice title=Emulator Runtime Verified::App launched and stayed alive on Android 8.0 API 26 (PID=$PID) with 0 fatal exceptions."
+              adb logcat -c
+              echo "Launching com.suraengine.android/.EditorActivity..."
+              START_OUT=$(adb shell am start -W -n com.suraengine.android/.EditorActivity 2>&1)
+              echo "$START_OUT"
+              sleep 10
+              PID=$(adb shell pidof com.suraengine.android 2>/dev/null | tr -d "\r\n")
+              adb logcat -d > /tmp/full-logcat.txt
+              CRASHES=$(grep -E -A 40 "(FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|InflateException|ClassNotFoundException|GdxRuntimeException)" /tmp/full-logcat.txt | head -n 90)
+              echo "=== PID AFTER 10s: $PID ==="
+              echo "$CRASHES"
+              if [ -z "$PID" ] || [ -n "$CRASHES" ]; then
+                MSG=$(printf "%s\n---\n%s" "$START_OUT" "$CRASHES" | head -n 70 | sed "s/%/%25/g; s/\r/%0D/g" | awk "{printf \"%s%%0A\", \$0}")
+                if [ -z "$CRASHES" ]; then
+                  TAIL_LOG=$(grep -iE "(sura|AndroidRuntime|ActivityManager|GLSurface|EGL|Gdx|libgdx|System\.err|Exception|Error)" /tmp/full-logcat.txt | tail -n 50 | sed "s/%/%25/g; s/\r/%0D/g" | awk "{printf \"%s%%0A\", \$0}")
+                  MSG="$MSG%0A$TAIL_LOG"
+                fi
+                echo "::error title=Emulator Runtime Crash (PID=$PID)::$MSG"
+                exit 1
+              fi
+              echo "::notice title=Emulator Runtime Verified::App launched and stayed alive on Android 9 API 28 (PID=$PID) with 0 fatal exceptions."
+            '
 
       - name: Upload SURA ENGINE Editor Debug APK
         uses: actions/upload-artifact@v4
