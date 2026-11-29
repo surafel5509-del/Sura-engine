@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SURA ENGINE</string>
+    <string name="menu_file">File</string>
+    <string name="menu_edit">Edit</string>
+    <string name="menu_view">View</string>
+    <string name="menu_project">Project</string>
+    <string name="menu_scene">Scene</string>
+    <string name="menu_build">Build</string>
+    <string name="menu_tools">Tools</string>
+    <string name="menu_help">Help</string>
+    <string name="tab_hierarchy">Hierarchy</string>
+    <string name="tab_assets">Assets</string>
+    <string name="tab_inspector">Inspector</string>
+    <string name="tab_console">Console</string>
+    <string name="tab_files">Files</string>
+    <string name="tab_timeline">Timeline</string>
+    <string name="tab_debug">Debug</string>
+    <string name="tab_build_logs">Build Logs</string>
+</resources>

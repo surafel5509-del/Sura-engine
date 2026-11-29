@@ -1,0 +1,49 @@
+name: SURA ENGINE Android CI
+
+on:
+  push:
+    branches: [ main, "arena/**" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Run Unit Tests
+        run: gradle :core:test :editor:test :ai:test :build-pipeline:test --info --stacktrace
+
+      - name: Compile libGDX Runtime Module
+        run: gradle :runtime-gdx:compileKotlin --stacktrace
+
+      - name: Assemble Android Editor Debug APK
+        run: gradle :android:assembleDebug --stacktrace
+
+      - name: Verify APK Artifact & Native libGDX ABIs
+        run: |
+          ls -lh android/build/outputs/apk/debug/*.apk
+          APK_FILE=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "Inspecting native libraries inside $APK_FILE:"
+          unzip -l "$APK_FILE" | grep "\.so$"
+
+      - name: Upload SURA ENGINE Editor Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sura-engine-editor-debug-apk
+          path: android/build/outputs/apk/debug/*.apk

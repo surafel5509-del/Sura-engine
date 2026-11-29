@@ -1,0 +1,179 @@
+package com.suraengine.runtime.gdx.assets
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.files.FileHandle
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.VertexAttributes
+import com.badlogic.gdx.graphics.g2d.BitmapFont
+import com.badlogic.gdx.graphics.g2d.TextureAtlas
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
+import com.badlogic.gdx.graphics.g3d.Material
+import com.badlogic.gdx.graphics.g3d.Model
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
+import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader
+import com.badlogic.gdx.graphics.g3d.loader.ObjLoader
+import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
+import com.badlogic.gdx.utils.Disposable
+import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.UBJsonReader
+import com.suraengine.core.components.PrimitiveMeshType
+import java.nio.file.Path
+
+/**
+ * Memory-safe libGDX asset cache managing Textures, TextureAtlases, FreeType BitmapFonts,
+ * procedural 3D primitive models, and imported OBJ / G3DJ / G3DB 3D models.
+ */
+class GdxAssetCache : Disposable {
+    private var projectRoot: Path? = null
+
+    private val textures = LinkedHashMap<String, Texture>()
+    private val atlases = LinkedHashMap<String, TextureAtlas>()
+    private val models = LinkedHashMap<String, Model>()
+    private val primitiveModels = LinkedHashMap<PrimitiveMeshType, Model>()
+    private val fonts = LinkedHashMap<String, BitmapFont>()
+
+    private val objLoader = ObjLoader()
+    private val g3djLoader = G3dModelLoader(JsonReader())
+    private val g3dbLoader = G3dModelLoader(UBJsonReader())
+    private val modelBuilder = ModelBuilder()
+
+    private var whitePixelTexture: Texture? = null
+    private var defaultHudFont: BitmapFont? = null
+
+    fun setProjectRoot(root: Path?) {
+        if (projectRoot != root) {
+            clearProjectResources()
+            projectRoot = root
+        }
+    }
+
+    fun getWhitePixel(): Texture {
+        return whitePixelTexture ?: run {
+            val pixmap = Pixmap(1, 1, Pixmap.Format.RGBA8888).apply {
+                setColor(Color.WHITE)
+                fill()
+            }
+            Texture(pixmap).also {
+                pixmap.dispose()
+                whitePixelTexture = it
+            }
+        }
+    }
+
+    fun resolveFileHandle(relativePath: String): FileHandle? {
+        if (relativePath.isBlank()) return null
+        val root = projectRoot ?: return null
+        val file = root.resolve(relativePath.replace('\\', '/').trimStart('/')).normalize()
+        if (!file.startsWith(root.normalize())) return null
+        val handle = Gdx.files.absolute(file.toAbsolutePath().toString())
+        return if (handle.exists()) handle else null
+    }
+
+    fun getTexture(relativePath: String): Texture? {
+        if (relativePath.isBlank()) return null
+        textures[relativePath]?.let { return it }
+        val handle = resolveFileHandle(relativePath) ?: return null
+        return runCatching {
+            Texture(handle).apply {
+                setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            }.also { textures[relativePath] = it }
+        }.getOrNull()
+    }
+
+    fun getAtlas(relativePath: String): TextureAtlas? {
+        if (relativePath.isBlank()) return null
+        atlases[relativePath]?.let { return it }
+        val handle = resolveFileHandle(relativePath) ?: return null
+        return runCatching {
+            TextureAtlas(handle).also { atlases[relativePath] = it }
+        }.getOrNull()
+    }
+
+    fun getPrimitiveModel(type: PrimitiveMeshType): Model {
+        primitiveModels[type]?.let { return it }
+        val attrs = (VertexAttributes.Usage.Position or VertexAttributes.Usage.Normal or VertexAttributes.Usage.TextureCoordinates).toLong()
+        val mat = Material(ColorAttribute.createDiffuse(Color.WHITE))
+        val model = when (type) {
+            PrimitiveMeshType.BOX, PrimitiveMeshType.CUSTOM_MODEL -> modelBuilder.createBox(1f, 1f, 1f, mat, attrs)
+            PrimitiveMeshType.SPHERE -> modelBuilder.createSphere(1f, 1f, 1f, 20, 20, mat, attrs)
+            PrimitiveMeshType.CYLINDER -> modelBuilder.createCylinder(1f, 1f, 1f, 20, mat, attrs)
+            PrimitiveMeshType.CONE -> modelBuilder.createCone(1f, 1f, 1f, 20, mat, attrs)
+            PrimitiveMeshType.PLANE -> modelBuilder.createBox(1f, 0.05f, 1f, mat, attrs)
+        }
+        primitiveModels[type] = model
+        return model
+    }
+
+    /**
+     * Loads verified libGDX G3D formats (.obj, .g3dj, .g3db).
+     * Unsupported formats (e.g. .gltf/.glb without external gdx-gltf extension) safely return null.
+     */
+    fun getModel(relativePath: String): Model? {
+        if (relativePath.isBlank()) return null
+        models[relativePath]?.let { return it }
+        val handle = resolveFileHandle(relativePath) ?: return null
+        val lower = relativePath.lowercase()
+        val loaded = runCatching {
+            when {
+                lower.endsWith(".obj") -> objLoader.loadModel(handle)
+                lower.endsWith(".g3dj") -> g3djLoader.loadModel(handle)
+                lower.endsWith(".g3db") -> g3dbLoader.loadModel(handle)
+                else -> null
+            }
+        }.getOrNull()
+        if (loaded != null) models[relativePath] = loaded
+        return loaded
+    }
+
+    /**
+     * Dynamically generates a crisp BitmapFont from any imported TTF/OTF font via libGDX FreeType.
+     */
+    fun getFont(relativePath: String = "", sizePx: Int = 15): BitmapFont {
+        if (relativePath.isBlank()) {
+            return defaultHudFont ?: BitmapFont().also { defaultHudFont = it }
+        }
+        val key = "$relativePath#$sizePx"
+        fonts[key]?.let { return it }
+        val handle = resolveFileHandle(relativePath)
+        if (handle != null && (relativePath.endsWith(".ttf", true) || relativePath.endsWith(".otf", true))) {
+            val generated = runCatching {
+                val generator = FreeTypeFontGenerator(handle)
+                val param = FreeTypeFontGenerator.FreeTypeFontParameter().apply {
+                    size = sizePx.coerceIn(8, 72)
+                    color = Color.WHITE
+                }
+                val font = generator.generateFont(param)
+                generator.dispose()
+                font
+            }.getOrNull()
+            if (generated != null) {
+                fonts[key] = generated
+                return generated
+            }
+        }
+        return defaultHudFont ?: BitmapFont().also { defaultHudFont = it }
+    }
+
+    fun clearProjectResources() {
+        textures.values.forEach { it.dispose() }
+        textures.clear()
+        atlases.values.forEach { it.dispose() }
+        atlases.clear()
+        models.values.forEach { it.dispose() }
+        models.clear()
+        fonts.values.forEach { it.dispose() }
+        fonts.clear()
+    }
+
+    override fun dispose() {
+        clearProjectResources()
+        primitiveModels.values.forEach { it.dispose() }
+        primitiveModels.clear()
+        whitePixelTexture?.dispose()
+        whitePixelTexture = null
+        defaultHudFont?.dispose()
+        defaultHudFont = null
+    }
+}

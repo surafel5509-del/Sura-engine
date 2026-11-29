@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Android / libGDX extracted native libraries (copied at build time by copyAndroidNatives)
+android/libs/
+android/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+
+# Local caches and test outputs
+out/
+.kotlin/
+*.log
+*.hprof
+captures/
+.cxx/
+.externalNativeBuild/

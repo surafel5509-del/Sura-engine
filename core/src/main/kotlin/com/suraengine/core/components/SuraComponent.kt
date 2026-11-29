@@ -1,0 +1,385 @@
+package com.suraengine.core.components
+
+import com.suraengine.core.math.ColorRgba
+import com.suraengine.core.math.Rect2
+import com.suraengine.core.math.Vec2
+import com.suraengine.core.math.Vec3
+
+enum class PrimitiveMeshType {
+    BOX,
+    SPHERE,
+    CYLINDER,
+    CONE,
+    PLANE,
+    CUSTOM_MODEL,
+}
+
+enum class CameraProjection {
+    ORTHOGRAPHIC,
+    PERSPECTIVE,
+}
+
+enum class LightType {
+    DIRECTIONAL,
+    POINT,
+    SPOT,
+    LIGHT_2D_RADIAL,
+}
+
+enum class PhysicsBodyType {
+    DYNAMIC,
+    KINEMATIC,
+    STATIC,
+}
+
+enum class ColliderShape2D {
+    BOX,
+    CIRCLE,
+    POLYGON,
+}
+
+enum class ColliderShape3D {
+    BOX,
+    SPHERE,
+}
+
+data class TileLayer(
+    var name: String = "Ground",
+    var visible: Boolean = true,
+    var opacity: Float = 1f,
+    var tiles: MutableMap<String, Int> = LinkedHashMap(), // key: "col,row" -> tileId
+) {
+    fun setTile(col: Int, row: Int, tileId: Int) {
+        val key = "$col,$row"
+        if (tileId < 0) tiles.remove(key) else tiles[key] = tileId
+    }
+
+    fun getTile(col: Int, row: Int): Int = tiles["$col,$row"] ?: -1
+
+    fun deepCopy(): TileLayer = TileLayer(
+        name = name,
+        visible = visible,
+        opacity = opacity,
+        tiles = LinkedHashMap(tiles),
+    )
+}
+
+sealed class SuraComponent {
+    abstract val typeId: String
+    abstract var enabled: Boolean
+    abstract fun deepCopy(): SuraComponent
+}
+
+data class TransformComponent(
+    var position: Vec3 = Vec3.ZERO,
+    var rotationEuler: Vec3 = Vec3.ZERO,
+    var scale: Vec3 = Vec3.ONE,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): TransformComponent = TransformComponent(
+        position = position.copyOf(),
+        rotationEuler = rotationEuler.copyOf(),
+        scale = scale.copyOf(),
+        enabled = enabled,
+    )
+
+    companion object {
+        const val TYPE_ID = "Transform"
+    }
+}
+
+data class SpriteRendererComponent(
+    var textureAssetPath: String = "",
+    var atlasAssetPath: String = "",
+    var atlasRegionName: String = "",
+    var color: ColorRgba = ColorRgba.WHITE,
+    var width: Float = 1f,
+    var height: Float = 1f,
+    var flipX: Boolean = false,
+    var flipY: Boolean = false,
+    var sortingLayer: String = "Default",
+    var sortingOrder: Int = 0,
+    var spriteSheetRows: Int = 1,
+    var spriteSheetCols: Int = 1,
+    var frameIndex: Int = 0,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): SpriteRendererComponent = copy(color = color.copyOf())
+
+    companion object {
+        const val TYPE_ID = "SpriteRenderer"
+    }
+}
+
+data class MeshRendererComponent(
+    var primitiveType: PrimitiveMeshType = PrimitiveMeshType.BOX,
+    var modelAssetPath: String = "",
+    var diffuseColor: ColorRgba = ColorRgba.fromHex("#7D8DA3"),
+    var specularColor: ColorRgba = ColorRgba.fromHex("#C8D2DE"),
+    var shininess: Float = 16f,
+    var diffuseTexturePath: String = "",
+    var opacity: Float = 1f,
+    var castShadows: Boolean = true,
+    var wireframe: Boolean = false,
+    var animationName: String = "",
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): MeshRendererComponent = copy(
+        diffuseColor = diffuseColor.copyOf(),
+        specularColor = specularColor.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "MeshRenderer"
+    }
+}
+
+data class CameraComponent(
+    var projection: CameraProjection = CameraProjection.ORTHOGRAPHIC,
+    var orthographicSize: Float = 10f,
+    var fieldOfView: Float = 60f,
+    var nearClip: Float = 0.1f,
+    var farClip: Float = 300f,
+    var clearColor: ColorRgba = ColorRgba.CHARCOAL_BG,
+    var isMainCamera: Boolean = true,
+    var viewportRect: Rect2 = Rect2(0f, 0f, 1f, 1f),
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): CameraComponent = copy(
+        clearColor = clearColor.copyOf(),
+        viewportRect = viewportRect.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Camera"
+    }
+}
+
+data class LightComponent(
+    var lightType: LightType = LightType.DIRECTIONAL,
+    var color: ColorRgba = ColorRgba.fromHex("#FFF6E5"),
+    var intensity: Float = 1.0f,
+    var range: Float = 12f,
+    var spotAngle: Float = 45f,
+    var direction: Vec3 = Vec3(-0.4f, -1.0f, -0.3f),
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): LightComponent = copy(
+        color = color.copyOf(),
+        direction = direction.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Light"
+    }
+}
+
+data class Rigidbody2DComponent(
+    var bodyType: PhysicsBodyType = PhysicsBodyType.DYNAMIC,
+    var mass: Float = 1f,
+    var gravityScale: Float = 1f,
+    var linearDamping: Float = 0.05f,
+    var angularDamping: Float = 0.05f,
+    var fixedRotation: Boolean = false,
+    var bullet: Boolean = false,
+    var linearVelocity: Vec2 = Vec2.ZERO,
+    var angularVelocity: Float = 0f,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): Rigidbody2DComponent = copy(
+        linearVelocity = linearVelocity.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Rigidbody2D"
+    }
+}
+
+data class Collider2DComponent(
+    var shape: ColliderShape2D = ColliderShape2D.BOX,
+    var size: Vec2 = Vec2(1f, 1f),
+    var radius: Float = 0.5f,
+    var offset: Vec2 = Vec2.ZERO,
+    var density: Float = 1f,
+    var friction: Float = 0.4f,
+    var restitution: Float = 0.1f,
+    var isSensor: Boolean = false,
+    var polygonVertices: MutableList<Vec2> = mutableListOf(
+        Vec2(-0.5f, -0.5f),
+        Vec2(0.5f, -0.5f),
+        Vec2(0f, 0.5f),
+    ),
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): Collider2DComponent = copy(
+        size = size.copyOf(),
+        offset = offset.copyOf(),
+        polygonVertices = polygonVertices.map { it.copyOf() }.toMutableList(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Collider2D"
+    }
+}
+
+data class Collider3DComponent(
+    var shape: ColliderShape3D = ColliderShape3D.BOX,
+    var size: Vec3 = Vec3(1f, 1f, 1f),
+    var radius: Float = 0.5f,
+    var offset: Vec3 = Vec3.ZERO,
+    var isTrigger: Boolean = false,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): Collider3DComponent = copy(
+        size = size.copyOf(),
+        offset = offset.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Collider3D"
+    }
+}
+
+data class AudioSourceComponent(
+    var audioAssetPath: String = "",
+    var isMusic: Boolean = false,
+    var volume: Float = 1f,
+    var pitch: Float = 1f,
+    var loop: Boolean = false,
+    var playOnAwake: Boolean = false,
+    var spatial2D: Boolean = false,
+    var maxDistance: Float = 20f,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): AudioSourceComponent = copy()
+
+    companion object {
+        const val TYPE_ID = "AudioSource"
+    }
+}
+
+data class AnimatorComponent(
+    var animationClipPath: String = "",
+    var defaultClipName: String = "",
+    var speed: Float = 1f,
+    var loop: Boolean = true,
+    var playOnAwake: Boolean = true,
+    var currentTime: Float = 0f,
+    var isPlaying: Boolean = false,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): AnimatorComponent = copy()
+
+    companion object {
+        const val TYPE_ID = "Animator"
+    }
+}
+
+data class ParticleEmitterComponent(
+    var maxParticles: Int = 64,
+    var emissionRate: Float = 16f,
+    var lifetime: Float = 1.2f,
+    var startSize: Float = 0.25f,
+    var endSize: Float = 0.02f,
+    var startColor: ColorRgba = ColorRgba.fromHex("#E0A85C", 0.9f),
+    var endColor: ColorRgba = ColorRgba.fromHex("#4A7AB5", 0.0f),
+    var velocityMin: Vec2 = Vec2(-1.5f, 1.0f),
+    var velocityMax: Vec2 = Vec2(1.5f, 3.5f),
+    var gravity: Vec2 = Vec2(0f, -2.5f),
+    var textureAssetPath: String = "",
+    var looping: Boolean = true,
+    var playing: Boolean = true,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): ParticleEmitterComponent = copy(
+        startColor = startColor.copyOf(),
+        endColor = endColor.copyOf(),
+        velocityMin = velocityMin.copyOf(),
+        velocityMax = velocityMax.copyOf(),
+        gravity = gravity.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "ParticleEmitter"
+    }
+}
+
+data class ScriptComponent(
+    var scriptAssetPath: String = "",
+    var className: String = "",
+    var properties: MutableMap<String, String> = LinkedHashMap(),
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): ScriptComponent = copy(
+        properties = LinkedHashMap(properties),
+    )
+
+    companion object {
+        const val TYPE_ID = "Script"
+    }
+}
+
+data class TileMapComponent(
+    var tileWidth: Float = 1f,
+    var tileHeight: Float = 1f,
+    var columns: Int = 32,
+    var rows: Int = 18,
+    var tilesetAssetPath: String = "",
+    var tilesetCols: Int = 8,
+    var tilesetRows: Int = 8,
+    var layers: MutableList<TileLayer> = mutableListOf(TileLayer("Ground")),
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): TileMapComponent = copy(
+        layers = layers.map { it.deepCopy() }.toMutableList(),
+    )
+
+    companion object {
+        const val TYPE_ID = "TileMap"
+    }
+}
+
+data class ParallaxComponent(
+    var textureAssetPath: String = "",
+    var scrollFactorX: Float = 0.5f,
+    var scrollFactorY: Float = 0.2f,
+    var repeatX: Boolean = true,
+    var repeatY: Boolean = false,
+    var sortingOrder: Int = -10,
+    var tint: ColorRgba = ColorRgba.WHITE,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): ParallaxComponent = copy(tint = tint.copyOf())
+
+    companion object {
+        const val TYPE_ID = "Parallax"
+    }
+}

@@ -1,0 +1,622 @@
+package com.suraengine.editor.workspace
+
+import com.suraengine.core.assets.AssetCategory
+import com.suraengine.core.assets.AssetClassifier
+import com.suraengine.core.assets.AssetDatabase
+import com.suraengine.core.components.*
+import com.suraengine.core.engine.DebugStats
+import com.suraengine.core.engine.DimensionMode
+import com.suraengine.core.engine.EngineEvent
+import com.suraengine.core.engine.EngineEventBus
+import com.suraengine.core.engine.EngineMode
+import com.suraengine.core.math.ColorRgba
+import com.suraengine.core.math.Vec2
+import com.suraengine.core.math.Vec3
+import com.suraengine.core.project.ProjectManager
+import com.suraengine.core.project.ProjectTemplate
+import com.suraengine.core.project.SuraProject
+import com.suraengine.core.scene.GameObject
+import com.suraengine.core.scene.PrefabAsset
+import com.suraengine.core.scene.Scene
+import com.suraengine.core.serialization.SceneSerializer
+import com.suraengine.core.settings.EngineSettings
+import com.suraengine.core.undo.*
+import com.suraengine.editor.console.ConsoleLogger
+import com.suraengine.editor.console.LogCategory
+import com.suraengine.editor.hierarchy.HierarchyTreeModel
+import com.suraengine.editor.timeline.TimelineController
+import com.suraengine.editor.viewport.Camera2DViewportState
+import com.suraengine.editor.viewport.Camera3DViewportState
+import com.suraengine.editor.viewport.ToolMode
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
+
+enum class LeftPanelTab { HIERARCHY, ASSETS }
+enum class BottomPanelTab { CONSOLE, PROJECT_FILES, TIMELINE, DEBUG, BUILD_LOGS }
+
+enum class ObjectPreset(val label: String) {
+    EMPTY("Empty GameObject"),
+    SPRITE_2D("2D Sprite"),
+    PHYSICS_BOX_2D("2D Physics Box"),
+    TILEMAP_2D("2D TileMap"),
+    PARALLAX_2D("2D Parallax Layer"),
+    PARTICLE_EMITTER("Particle Emitter"),
+    CUBE_3D("3D Cube"),
+    SPHERE_3D("3D Sphere"),
+    CYLINDER_3D("3D Cylinder"),
+    PLANE_3D("3D Ground Plane"),
+    CAMERA("Camera"),
+    DIRECTIONAL_LIGHT("Directional Light"),
+    POINT_LIGHT("Point Light"),
+    LIGHT_2D("2D Radial Light"),
+    AUDIO_SOURCE("Audio Source"),
+}
+
+class EditorWorkspace(
+    val projectManager: ProjectManager,
+    val settings: EngineSettings = EngineSettings(),
+    val eventBus: EngineEventBus = EngineEventBus(),
+    val console: ConsoleLogger = ConsoleLogger(),
+    val undoRedo: UndoRedoManager = UndoRedoManager(),
+    val hierarchyModel: HierarchyTreeModel = HierarchyTreeModel(),
+    val timeline: TimelineController = TimelineController(),
+) {
+    var activeProject: SuraProject? = null
+        private set
+    var assetDatabase: AssetDatabase? = null
+        private set
+
+    /**
+     * Authoritative scene edited in EDIT mode. Never directly mutated by Play mode physics/scripts.
+     */
+    var editorScene: Scene = Scene(name = "MainScene")
+        private set
+
+    /**
+     * Isolated deep copy executed while in PLAY or PAUSED mode.
+     */
+    var runtimeScene: Scene? = null
+        private set
+
+    val activeScene: Scene
+        get() = if (engineMode == EngineMode.EDIT) editorScene else (runtimeScene ?: editorScene)
+
+    var engineMode: EngineMode = EngineMode.EDIT
+        private set
+    var dimensionMode: DimensionMode = DimensionMode.MODE_2D
+        private set
+    var toolMode: ToolMode = ToolMode.MOVE
+        private set
+    var leftTab: LeftPanelTab = LeftPanelTab.HIERARCHY
+    var bottomTab: BottomPanelTab = BottomPanelTab.CONSOLE
+    var isDirty: Boolean = false
+        private set
+    var activeTileBrushId: Int = 0
+
+    val camera2D = Camera2DViewportState()
+    val camera3D = Camera3DViewportState()
+    var debugStats: DebugStats = DebugStats()
+
+    private val _selectedIds = LinkedHashSet<String>()
+    val selectedIds: Set<String> get() = _selectedIds.toSet()
+
+    val primarySelectedObject: GameObject?
+        get() = _selectedIds.lastOrNull()?.let { activeScene.getObject(it) }
+
+    private val stateListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    fun addStateListener(listener: () -> Unit): () -> Unit {
+        stateListeners.add(listener)
+        return { stateListeners.remove(listener) }
+    }
+
+    fun notifyStateChanged() {
+        for (l in stateListeners) l()
+    }
+
+    // ---- Project Lifecycle ----
+
+    fun createNewProject(name: String, template: ProjectTemplate): SuraProject {
+        stopPlayIfRunning()
+        val (project, scene) = projectManager.createProject(name, template)
+        bindProject(project, scene)
+        console.success(LogCategory.ENGINE, "Created project '${project.config.name}' (${template.displayName})")
+        return project
+    }
+
+    fun openProject(projectDir: Path): SuraProject {
+        stopPlayIfRunning()
+        val (project, scene) = projectManager.openProject(projectDir)
+        bindProject(project, scene)
+        console.info(LogCategory.ENGINE, "Opened project '${project.config.name}' from ${projectDir.fileName}")
+        return project
+    }
+
+    fun openOrCreateDefaultProject(): SuraProject {
+        val recents = projectManager.listRecentProjects()
+        if (recents.isNotEmpty()) {
+            val first = Path.of(recents.first().path)
+            if (Files.exists(first)) {
+                return openProject(first)
+            }
+        }
+        return createNewProject("StarterPlatformer", ProjectTemplate.PLATFORMER_2D)
+    }
+
+    private fun bindProject(project: SuraProject, scene: Scene) {
+        activeProject = project
+        editorScene = scene
+        runtimeScene = null
+        dimensionMode = scene.dimensionMode
+        _selectedIds.clear()
+        scene.rootIds.firstOrNull()?.let { _selectedIds.add(it) }
+        undoRedo.clear()
+        isDirty = false
+        assetDatabase = AssetDatabase(project.rootDir).also { it.refresh() }
+        eventBus.publish(EngineEvent.ProjectOpened(project.config.name, project.rootDir.toString()))
+        eventBus.publish(EngineEvent.SceneLoaded(scene.id, scene.name))
+        notifyStateChanged()
+    }
+
+    fun saveProject(): Boolean {
+        val project = activeProject ?: return false
+        projectManager.saveProject(project, editorScene)
+        projectManager.clearRecoverySnapshots(project)
+        isDirty = false
+        assetDatabase?.refresh()
+        console.success(LogCategory.ENGINE, "Saved project '${project.config.name}' and scene '${editorScene.name}'.")
+        notifyStateChanged()
+        return true
+    }
+
+    fun writeAutoRecovery(): Boolean {
+        val project = activeProject ?: return false
+        if (!isDirty) return false
+        projectManager.writeRecoverySnapshot(project, editorScene, settings.storage.maxRecoverySnapshots)
+        return true
+    }
+
+    fun createNewScene(name: String, mode: DimensionMode = dimensionMode): Scene {
+        stopPlayIfRunning()
+        val project = activeProject
+        val cleanName = name.trim().ifEmpty { "Scene_${System.currentTimeMillis()}" }
+        val newScene = Scene(name = cleanName, dimensionMode = mode)
+        newScene.createObject(
+            name = "Main Camera",
+            position = if (mode == DimensionMode.MODE_3D) Vec3(0f, 3f, 8f) else Vec3(0f, 0f, 10f),
+            components = listOf(
+                CameraComponent(
+                    projection = if (mode == DimensionMode.MODE_3D) CameraProjection.PERSPECTIVE else CameraProjection.ORTHOGRAPHIC,
+                ),
+            ),
+        )
+        editorScene = newScene
+        dimensionMode = mode
+        _selectedIds.clear()
+        undoRedo.clear()
+        if (project != null) {
+            val rel = "Scenes/$cleanName.surascene.json"
+            project.activeScenePath = rel
+            projectManager.saveScene(project, newScene, rel)
+            assetDatabase?.refresh()
+        }
+        isDirty = false
+        console.info(LogCategory.SCENE, "Created scene '$cleanName' ($mode)")
+        eventBus.publish(EngineEvent.SceneLoaded(newScene.id, newScene.name))
+        notifyStateChanged()
+        return newScene
+    }
+
+    fun loadScene(relativePath: String): Boolean {
+        val project = activeProject ?: return false
+        stopPlayIfRunning()
+        val loaded = projectManager.loadScene(project, relativePath)
+        editorScene = loaded
+        dimensionMode = loaded.dimensionMode
+        _selectedIds.clear()
+        undoRedo.clear()
+        isDirty = false
+        console.info(LogCategory.SCENE, "Loaded scene '${loaded.name}' ($relativePath)")
+        eventBus.publish(EngineEvent.SceneLoaded(loaded.id, loaded.name))
+        notifyStateChanged()
+        return true
+    }
+
+    // ---- Play / Pause / Stop / Restart (Strict Runtime Isolation) ----
+
+    fun play() {
+        when (engineMode) {
+            EngineMode.EDIT -> {
+                val prev = engineMode
+                runtimeScene = editorScene.deepCopy()
+                engineMode = EngineMode.PLAY
+                console.info(LogCategory.ENGINE, "Entered PLAY mode (isolated runtime scene copy).")
+                eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.PLAY))
+                notifyStateChanged()
+            }
+            EngineMode.PAUSED -> {
+                val prev = engineMode
+                engineMode = EngineMode.PLAY
+                console.info(LogCategory.ENGINE, "Resumed PLAY mode.")
+                eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.PLAY))
+                notifyStateChanged()
+            }
+            EngineMode.PLAY -> Unit
+        }
+    }
+
+    fun pause() {
+        if (engineMode == EngineMode.PLAY) {
+            engineMode = EngineMode.PAUSED
+            console.info(LogCategory.ENGINE, "Paused game preview.")
+            eventBus.publish(EngineEvent.ModeChanged(EngineMode.PLAY, EngineMode.PAUSED))
+            notifyStateChanged()
+        } else if (engineMode == EngineMode.PAUSED) {
+            play()
+        }
+    }
+
+    fun stop() {
+        if (engineMode != EngineMode.EDIT) {
+            val prev = engineMode
+            runtimeScene = null
+            engineMode = EngineMode.EDIT
+            console.info(LogCategory.ENGINE, "Stopped game preview; restored editor scene state.")
+            eventBus.publish(EngineEvent.ModeChanged(prev, EngineMode.EDIT))
+            notifyStateChanged()
+        }
+    }
+
+    fun restart() {
+        stop()
+        play()
+    }
+
+    private fun stopPlayIfRunning() {
+        if (engineMode != EngineMode.EDIT) stop()
+    }
+
+    // ---- Editor Tools & Mode ----
+
+    fun setTool(mode: ToolMode) {
+        toolMode = mode
+        notifyStateChanged()
+    }
+
+    fun toggleDimensionMode(): DimensionMode {
+        val next = if (dimensionMode == DimensionMode.MODE_2D) DimensionMode.MODE_3D else DimensionMode.MODE_2D
+        setDimensionMode(next)
+        return next
+    }
+
+    fun setDimensionMode(mode: DimensionMode) {
+        dimensionMode = mode
+        editorScene.dimensionMode = mode
+        markDirty("Switched dimension mode to $mode")
+        notifyStateChanged()
+    }
+
+    // ---- Selection ----
+
+    fun selectSingle(id: String?) {
+        _selectedIds.clear()
+        if (id != null && activeScene.getObject(id) != null) {
+            _selectedIds.add(id)
+        }
+        eventBus.publish(EngineEvent.SelectionChanged(selectedIds))
+        notifyStateChanged()
+    }
+
+    fun toggleMultiSelect(id: String) {
+        if (activeScene.getObject(id) == null) return
+        if (!_selectedIds.add(id)) {
+            _selectedIds.remove(id)
+        }
+        eventBus.publish(EngineEvent.SelectionChanged(selectedIds))
+        notifyStateChanged()
+    }
+
+    fun clearSelection() {
+        if (_selectedIds.isNotEmpty()) {
+            _selectedIds.clear()
+            eventBus.publish(EngineEvent.SelectionChanged(emptySet()))
+            notifyStateChanged()
+        }
+    }
+
+    // ---- Hierarchy & Object Creation (Undoable) ----
+
+    fun createPresetObject(preset: ObjectPreset, parentId: String? = null, position: Vec3 = Vec3.ZERO): GameObject {
+        val obj = when (preset) {
+            ObjectPreset.EMPTY -> GameObject(name = uniqueName("Empty"))
+            ObjectPreset.SPRITE_2D -> GameObject(
+                name = uniqueName("Sprite"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    SpriteRendererComponent(color = ColorRgba.MUTED_BLUE),
+                ),
+            )
+            ObjectPreset.PHYSICS_BOX_2D -> GameObject(
+                name = uniqueName("PhysicsBox"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    SpriteRendererComponent(color = ColorRgba.SUBTLE_GREEN),
+                    Rigidbody2DComponent(bodyType = PhysicsBodyType.DYNAMIC),
+                    Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(1f, 1f)),
+                ),
+            )
+            ObjectPreset.TILEMAP_2D -> GameObject(
+                name = uniqueName("TileMap"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    TileMapComponent(),
+                ),
+            )
+            ObjectPreset.PARALLAX_2D -> GameObject(
+                name = uniqueName("ParallaxLayer"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    ParallaxComponent(),
+                ),
+            )
+            ObjectPreset.PARTICLE_EMITTER -> GameObject(
+                name = uniqueName("Particles"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    ParticleEmitterComponent(),
+                ),
+            )
+            ObjectPreset.CUBE_3D -> GameObject(
+                name = uniqueName("Cube"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.BOX, diffuseColor = ColorRgba.MUTED_BLUE),
+                    Collider3DComponent(shape = ColliderShape3D.BOX),
+                ),
+            )
+            ObjectPreset.SPHERE_3D -> GameObject(
+                name = uniqueName("Sphere"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.SPHERE, diffuseColor = ColorRgba.MUTED_AMBER),
+                    Collider3DComponent(shape = ColliderShape3D.SPHERE),
+                ),
+            )
+            ObjectPreset.CYLINDER_3D -> GameObject(
+                name = uniqueName("Cylinder"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.CYLINDER),
+                    Collider3DComponent(shape = ColliderShape3D.BOX),
+                ),
+            )
+            ObjectPreset.PLANE_3D -> GameObject(
+                name = uniqueName("Plane"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf(), scale = Vec3(10f, 0.2f, 10f)),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.BOX, diffuseColor = ColorRgba.fromHex("#373D47")),
+                    Collider3DComponent(shape = ColliderShape3D.BOX),
+                ),
+            )
+            ObjectPreset.CAMERA -> GameObject(
+                name = uniqueName("Camera"),
+                components = mutableListOf(
+                    TransformComponent(position = if (dimensionMode == DimensionMode.MODE_3D) Vec3(0f, 3f, 8f) else Vec3(0f, 0f, 10f)),
+                    CameraComponent(
+                        projection = if (dimensionMode == DimensionMode.MODE_3D) CameraProjection.PERSPECTIVE else CameraProjection.ORTHOGRAPHIC,
+                        isMainCamera = false,
+                    ),
+                ),
+            )
+            ObjectPreset.DIRECTIONAL_LIGHT -> GameObject(
+                name = uniqueName("DirectionalLight"),
+                components = mutableListOf(
+                    TransformComponent(position = Vec3(2f, 6f, 2f)),
+                    LightComponent(lightType = LightType.DIRECTIONAL),
+                ),
+            )
+            ObjectPreset.POINT_LIGHT -> GameObject(
+                name = uniqueName("PointLight"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    LightComponent(lightType = LightType.POINT, range = 10f),
+                ),
+            )
+            ObjectPreset.LIGHT_2D -> GameObject(
+                name = uniqueName("Light2D"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    LightComponent(lightType = LightType.LIGHT_2D_RADIAL, range = 5f),
+                ),
+            )
+            ObjectPreset.AUDIO_SOURCE -> GameObject(
+                name = uniqueName("AudioSource"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    AudioSourceComponent(),
+                ),
+            )
+        }
+        undoRedo.execute(CreateObjectCommand(editorScene, obj, parentId))
+        selectSingle(obj.id)
+        markDirty("Created ${obj.name}")
+        console.info(LogCategory.SCENE, "Created '${obj.name}' (${preset.label})")
+        return editorScene.getObject(obj.id)!!
+    }
+
+    /**
+     * Drag-and-drop an asset from the Asset Browser directly onto the Scene Viewport.
+     */
+    fun instantiateAssetAt(relativePath: String, worldPos: Vec3): GameObject? {
+        val category = AssetClassifier.classify(relativePath)
+        val baseName = relativePath.substringAfterLast('/').substringBeforeLast('.')
+        return when (category) {
+            AssetCategory.TEXTURES, AssetCategory.SPRITES -> {
+                val isAtlas = relativePath.endsWith(".atlas", ignoreCase = true)
+                val obj = GameObject(
+                    name = uniqueName(baseName),
+                    components = mutableListOf(
+                        TransformComponent(position = worldPos.copyOf()),
+                        SpriteRendererComponent(
+                            textureAssetPath = if (isAtlas) "" else relativePath,
+                            atlasAssetPath = if (isAtlas) relativePath else "",
+                        ),
+                    ),
+                )
+                undoRedo.execute(CreateObjectCommand(editorScene, obj))
+                selectSingle(obj.id)
+                markDirty("Dropped sprite $relativePath")
+                editorScene.getObject(obj.id)
+            }
+            AssetCategory.MODELS -> {
+                val obj = GameObject(
+                    name = uniqueName(baseName),
+                    components = mutableListOf(
+                        TransformComponent(position = worldPos.copyOf()),
+                        MeshRendererComponent(primitiveType = PrimitiveMeshType.CUSTOM_MODEL, modelAssetPath = relativePath),
+                        Collider3DComponent(shape = ColliderShape3D.BOX),
+                    ),
+                )
+                undoRedo.execute(CreateObjectCommand(editorScene, obj))
+                selectSingle(obj.id)
+                markDirty("Dropped 3D model $relativePath")
+                editorScene.getObject(obj.id)
+            }
+            AssetCategory.AUDIO -> {
+                val obj = GameObject(
+                    name = uniqueName(baseName),
+                    components = mutableListOf(
+                        TransformComponent(position = worldPos.copyOf()),
+                        AudioSourceComponent(audioAssetPath = relativePath, playOnAwake = false),
+                    ),
+                )
+                undoRedo.execute(CreateObjectCommand(editorScene, obj))
+                selectSingle(obj.id)
+                markDirty("Dropped audio $relativePath")
+                editorScene.getObject(obj.id)
+            }
+            AssetCategory.PREFABS -> {
+                val project = activeProject ?: return null
+                val json = Files.readString(project.resolve(relativePath), StandardCharsets.UTF_8)
+                val prefab = SceneSerializer.prefabFromJson(json)
+                val inst = prefab.instantiateInto(editorScene, position = worldPos)
+                if (inst != null) {
+                    selectSingle(inst.id)
+                    markDirty("Instantiated prefab $relativePath")
+                }
+                inst
+            }
+            AssetCategory.SCRIPTS -> {
+                val target = primarySelectedObject ?: createPresetObject(ObjectPreset.EMPTY, position = worldPos)
+                val comp = ScriptComponent(scriptAssetPath = relativePath, className = baseName)
+                undoRedo.execute(AddComponentCommand(editorScene, target.id, comp))
+                markDirty("Attached script $relativePath to ${target.name}")
+                target
+            }
+            AssetCategory.SCENES -> {
+                loadScene(relativePath)
+                null
+            }
+            else -> null
+        }
+    }
+
+    fun deleteSelectedObjects() {
+        val ids = _selectedIds.toList()
+        if (ids.isEmpty()) return
+        for (id in ids) {
+            if (editorScene.getObject(id) != null) {
+                undoRedo.execute(DeleteObjectCommand(editorScene, id))
+            }
+        }
+        _selectedIds.clear()
+        markDirty("Deleted ${ids.size} object(s)")
+        eventBus.publish(EngineEvent.SelectionChanged(emptySet()))
+        notifyStateChanged()
+    }
+
+    fun duplicateSelectedObject(): GameObject? {
+        val primary = primarySelectedObject ?: return null
+        val dup = editorScene.duplicateObject(primary.id) ?: return null
+        selectSingle(dup.id)
+        markDirty("Duplicated ${primary.name}")
+        return dup
+    }
+
+    fun renameObject(id: String, newName: String) {
+        undoRedo.execute(RenameObjectCommand(editorScene, id, newName))
+        markDirty("Renamed object")
+        notifyStateChanged()
+    }
+
+    fun reparentObject(id: String, newParentId: String?) {
+        undoRedo.execute(ReparentObjectCommand(editorScene, id, newParentId))
+        markDirty("Reparented object")
+        notifyStateChanged()
+    }
+
+    fun toggleObjectActive(id: String) {
+        val obj = editorScene.getObject(id) ?: return
+        obj.active = !obj.active
+        markDirty("Toggled active on ${obj.name}")
+        notifyStateChanged()
+    }
+
+    fun reorderObject(id: String, deltaIndex: Int) {
+        val obj = editorScene.getObject(id) ?: return
+        val list = if (obj.parentId == null) editorScene.rootIds else editorScene.getObject(obj.parentId!!)?.childIds ?: return
+        val current = list.indexOf(id)
+        if (current < 0) return
+        val next = (current + deltaIndex).coerceIn(0, list.lastIndex)
+        if (next != current) {
+            editorScene.reorderObject(id, next)
+            markDirty("Reordered ${obj.name}")
+            notifyStateChanged()
+        }
+    }
+
+    fun saveSelectedAsPrefab(): String? {
+        val project = activeProject ?: return null
+        val target = primarySelectedObject ?: return null
+        val prefab = PrefabAsset.fromSceneSubtree(editorScene, target.id, target.name) ?: return null
+        val rel = "Prefabs/${target.name.replace(Regex("[^A-Za-z0-9_\\-]"), "_")}.suraprefab.json"
+        val file = project.resolve(rel)
+        Files.createDirectories(file.parent)
+        Files.writeString(file, SceneSerializer.prefabToJson(prefab), StandardCharsets.UTF_8)
+        assetDatabase?.refresh()
+        console.success(LogCategory.ASSETS, "Saved prefab: $rel")
+        return rel
+    }
+
+    fun undo(): Boolean {
+        val ok = undoRedo.undo()
+        if (ok) {
+            markDirty("Undo")
+            notifyStateChanged()
+        }
+        return ok
+    }
+
+    fun redo(): Boolean {
+        val ok = undoRedo.redo()
+        if (ok) {
+            markDirty("Redo")
+            notifyStateChanged()
+        }
+        return ok
+    }
+
+    fun markDirty(reason: String) {
+        isDirty = true
+        eventBus.publish(EngineEvent.SceneModified(reason))
+    }
+
+    private fun uniqueName(base: String): String {
+        if (editorScene.findByName(base) == null) return base
+        var idx = 1
+        while (editorScene.findByName("${base}_$idx") != null) idx++
+        return "${base}_$idx"
+    }
+}

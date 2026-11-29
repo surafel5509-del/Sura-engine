@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sura_bg_panel"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="SURA AI GAME ASSISTANT"
+            android:textColor="@color/sura_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtAiProviderBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="Provider: offline"
+            android:textColor="@color/sura_text_secondary"
+            android:textSize="10sp" />
+
+        <TextView android:id="@+id/btnAiClose" style="@style/SuraToolbarButton" android:text="✕" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Spinner
+            android:id="@+id/spnAiTask"
+            android:layout_width="190dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_input" />
+
+        <EditText
+            android:id="@+id/edtAiPrompt"
+            style="@style/SuraCompactInput"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:hint="Describe object, script, layout, physics, or paste an error..." />
+
+        <TextView android:id="@+id/btnAiGenerate" style="@style/SuraToolbarButton" android:layout_marginStart="6dp" android:text="Generate" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_input"
+        android:padding="6dp">
+
+        <TextView
+            android:id="@+id/txtAiProposalPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="Generated files and scene changes appear here for review before applying."
+            android:textColor="@color/sura_text_primary"
+            android:textSize="11sp" />
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:layout_marginTop="6dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+        <TextView android:id="@+id/btnAiDiscard" style="@style/SuraToolbarButton" android:text="Discard" />
+        <TextView android:id="@+id/btnAiApproveApply" style="@style/SuraToolbarButton" android:background="@drawable/bg_toolbar_btn_active" android:text="Approve &amp; Apply Changes" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exact SURA ENGINE restrained dark charcoal palette -->
+    <color name="sura_bg_main">#202329</color>
+    <color name="sura_bg_panel">#292D34</color>
+    <color name="sura_bg_panel_secondary">#303640</color>
+    <color name="sura_border">#414750</color>
+    <color name="sura_text_primary">#E0E5EC</color>
+    <color name="sura_text_secondary">#AAB5C2</color>
+    <color name="sura_accent">#4A7AB5</color>
+    <color name="sura_accent_dim">#355680</color>
+    <color name="sura_success">#4E8C62</color>
+    <color name="sura_warning">#B5894A</color>
+    <color name="sura_error">#B55050</color>
+    <color name="sura_selection_row">#344760</color>
+</resources>

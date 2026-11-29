@@ -1,0 +1,54 @@
+[versions]
+agp = "8.7.3"
+kotlin = "2.1.20"
+gdx = "1.13.1"
+ashley = "1.7.4"
+gdxControllers = "2.2.4"
+coroutines = "1.10.1"
+androidxCore = "1.15.0"
+androidxAppcompat = "1.7.0"
+androidxFragment = "1.8.5"
+androidxRecyclerview = "1.4.0"
+androidxConstraintlayout = "2.2.0"
+androidxDocumentfile = "1.0.1"
+desugarJdkLibs = "2.1.4"
+junit = "4.13.2"
+
+[libraries]
+# Kotlin
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+
+# libGDX Core & Official Extensions
+gdx-core = { module = "com.badlogicgames.gdx:gdx", version.ref = "gdx" }
+gdx-backend-android = { module = "com.badlogicgames.gdx:gdx-backend-android", version.ref = "gdx" }
+gdx-box2d = { module = "com.badlogicgames.gdx:gdx-box2d", version.ref = "gdx" }
+gdx-freetype = { module = "com.badlogicgames.gdx:gdx-freetype", version.ref = "gdx" }
+ashley = { module = "com.badlogicgames.ashley:ashley", version.ref = "ashley" }
+gdx-controllers-core = { module = "com.badlogicgames.gdx-controllers:gdx-controllers-core", version.ref = "gdxControllers" }
+gdx-controllers-android = { module = "com.badlogicgames.gdx-controllers:gdx-controllers-android", version.ref = "gdxControllers" }
+
+# libGDX Android Natives
+gdx-natives-armeabi = { module = "com.badlogicgames.gdx:gdx-platform", version.ref = "gdx" }
+gdx-box2d-natives = { module = "com.badlogicgames.gdx:gdx-box2d-platform", version.ref = "gdx" }
+gdx-freetype-natives = { module = "com.badlogicgames.gdx:gdx-freetype-platform", version.ref = "gdx" }
+
+# AndroidX (Minimalist Native UI & SAF Storage)
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppcompat" }
+androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "androidxFragment" }
+androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "androidxRecyclerview" }
+androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "androidxConstraintlayout" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "androidxDocumentfile" }
+
+# Java NIO / Time Desugaring for minSdk 24+
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+
+# Testing
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
