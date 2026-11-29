@@ -21,6 +21,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import java.util.stream.Collectors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -329,7 +330,7 @@ class ProjectManager(private val workspaceRoot: Path) {
         val snaps = Files.list(recoveryDir).use { stream ->
             stream.filter { it.fileName.toString().endsWith(".surascene.json") }
                 .sorted(Comparator.comparingLong<Path> { Files.getLastModifiedTime(it).toMillis() }.reversed())
-                .toList()
+                .collect(Collectors.toList())
         }
         if (snaps.size > maxSnapshots) {
             snaps.drop(maxSnapshots).forEach { Files.deleteIfExists(it) }

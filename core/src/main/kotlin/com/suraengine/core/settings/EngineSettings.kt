@@ -32,7 +32,7 @@ data class EditorLayoutSettings(
 data class GraphicsSettings(
     var targetFps: Int = 60,
     var enableVsync: Boolean = true,
-    var msaaSamples: Int = 2,
+    var msaaSamples: Int = 0,
     var showFpsOverlay: Boolean = true,
     var batterySaverInEditMode: Boolean = true,
     var debugPhysicsOverlay: Boolean = false,

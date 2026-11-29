@@ -31,6 +31,14 @@ class GdxViewportFragment : AndroidFragmentApplication() {
             useAccelerometer = false
             useCompass = false
             useGyroscope = false
+            useImmersiveMode = false
+            useWakelock = false
+            r = 8
+            g = 8
+            b = 8
+            a = 8
+            depth = 16
+            stencil = 0
             numSamples = app.settings.graphics.msaaSamples.coerceIn(0, 4)
         }
         val listener = SuraGdxApplication(

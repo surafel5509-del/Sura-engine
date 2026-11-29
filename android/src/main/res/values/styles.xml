@@ -57,7 +57,7 @@
         <item name="android:focusable">true</item>
     </style>
 
-    <style name="SuraCompactInput">
+    <style name="SuraCompactInput" parent="Widget.AppCompat.EditText">
         <item name="android:background">@drawable/bg_input</item>
         <item name="android:textColor">@color/sura_text_primary</item>
         <item name="android:textColorHint">@color/sura_text_secondary</item>
