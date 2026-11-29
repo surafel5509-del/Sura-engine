@@ -498,8 +498,7 @@ class SuraGdxApplication(
                 }
                 if (pointer != 0) return false
                 inputSnapshot.pointerDown = true
-                inputSnapshot.pointerX = screenX.toFloat()
-                inputSnapshot.pointerY = screenY.toFloat()
+                inputSnapshot.pointerScreenPos = Vec2(screenX.toFloat(), screenY.toFloat())
                 lastTouchScreen = Vec2(screenX.toFloat(), screenY.toFloat())
                 isPointerDragging = false
 
@@ -586,8 +585,7 @@ class SuraGdxApplication(
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 if (pointer != 0) return false
-                inputSnapshot.pointerX = screenX.toFloat()
-                inputSnapshot.pointerY = screenY.toFloat()
+                inputSnapshot.pointerScreenPos = Vec2(screenX.toFloat(), screenY.toFloat())
                 if (workspace.engineMode != EngineMode.EDIT || workspace.viewportTab != ViewportTab.SCENE) return false
 
                 if (workspace.toolMode == ToolMode.TILE_PAINT || workspace.toolMode == ToolMode.TILE_ERASE) {
