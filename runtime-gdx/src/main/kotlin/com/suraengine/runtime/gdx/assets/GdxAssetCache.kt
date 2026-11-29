@@ -5,11 +5,14 @@ import com.badlogic.gdx.files.FileHandle
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.Mesh
+import com.badlogic.gdx.graphics.VertexAttribute
 import com.badlogic.gdx.graphics.VertexAttributes
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
 import com.badlogic.gdx.graphics.g3d.Material
+import com.badlogic.gdx.graphics.g3d.MeshPart
 import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader
@@ -19,6 +22,7 @@ import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.UBJsonReader
 import com.suraengine.core.components.PrimitiveMeshType
+import com.suraengine.core.models.ProceduralMesh3D
 import com.suraengine.core.components.TextureFilterMode
 import com.suraengine.core.components.TextureWrapMode
 import java.nio.file.Path
@@ -193,6 +197,42 @@ class GdxAssetCache : Disposable {
         }.getOrNull()
     }
 
+    /**
+     * libGDX's `ModelBuilder` has no torus primitive, so build one directly from the engine's
+     * procedural mesh (positions + per-face normals + spherical UVs) as a single MeshPart.
+     */
+    private fun buildProceduralModel(mesh3d: ProceduralMesh3D, material: Material): Model {
+        val triangles = mesh3d.computeTriangles()
+        val vertexCount = triangles.size * 3
+        val floats = FloatArray(vertexCount * 8)
+        val indices = ShortArray(vertexCount)
+        var o = 0
+        for (tri in triangles) {
+            for (v in listOf(tri.a, tri.b, tri.c)) {
+                floats[o++] = v.x
+                floats[o++] = v.y
+                floats[o++] = v.z
+                floats[o++] = tri.normal.x
+                floats[o++] = tri.normal.y
+                floats[o++] = tri.normal.z
+                floats[o++] = (kotlin.math.atan2(v.z, v.x) / (2f * Math.PI.toFloat())) + 0.5f
+                floats[o++] = v.y + 0.5f
+            }
+        }
+        for (i in indices.indices) indices[i] = i.toShort()
+        val mesh = Mesh(
+            true,
+            vertexCount,
+            vertexCount,
+            VertexAttribute(VertexAttributes.Usage.Position, 3, "a_position"),
+            VertexAttribute(VertexAttributes.Usage.Normal, 3, "a_normal"),
+            VertexAttribute(VertexAttributes.Usage.TextureCoordinates, 2, "a_texCoord0"),
+        )
+        mesh.setVertices(floats)
+        mesh.setIndices(indices)
+        return Model(MeshPart(mesh, 0, vertexCount), material)
+    }
+
     fun getPrimitiveModel(type: PrimitiveMeshType): Model {
         primitiveModels[type]?.let { return it }
         val attrs = (VertexAttributes.Usage.Position or VertexAttributes.Usage.Normal or VertexAttributes.Usage.TextureCoordinates).toLong()
@@ -204,7 +244,10 @@ class GdxAssetCache : Disposable {
             PrimitiveMeshType.CONE -> modelBuilder.createCone(1f, 1f, 1f, 20, mat, attrs)
             PrimitiveMeshType.PLANE -> modelBuilder.createBox(1f, 0.05f, 1f, mat, attrs)
             PrimitiveMeshType.CAPSULE -> modelBuilder.createCapsule(1f, 1f, 20, mat, attrs)
-            PrimitiveMeshType.TORUS -> modelBuilder.createTorus(1f, 0.32f, 20, 16, mat, attrs)
+            PrimitiveMeshType.TORUS -> buildProceduralModel(
+                ProceduralMesh3D.createTorus("Torus", 0.42f, 0.16f, 24, 12),
+                mat,
+            )
             PrimitiveMeshType.PYRAMID -> modelBuilder.createCone(1f, 1f, 1f, 4, mat, attrs)
         }
         primitiveModels[type] = model

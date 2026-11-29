@@ -99,10 +99,9 @@ class EditorStartupRobolectricTest {
 
         activity.findViewById<View>(R.id.btnShadingMode).performClick()
         assertEquals(ViewportShadingMode.UNLIT, app.workspace.viewportShading)
-        activity.findViewById<View>(R.id.btnShadingMode).performClick()
-        activity.findViewById<View>(R.id.btnShadingMode).performClick()
-        activity.findViewById<View>(R.id.btnShadingMode).performClick()
-        activity.findViewById<View>(R.id.btnShadingMode).performClick()
+        repeat(ViewportShadingMode.entries.size - 1) {
+            activity.findViewById<View>(R.id.btnShadingMode).performClick()
+        }
         assertEquals(ViewportShadingMode.SHADED, app.workspace.viewportShading)
 
         app.workspace.applyCameraPreset(CameraPreset3D.TOP)

@@ -402,7 +402,7 @@ class SceneRenderer3D(
                     activeLightCount++
                 }
                 LightType.SPOT -> {
-                    val dir = if (lc.direction.len() < 0.001f) Vector3(0f, -0.2f, -1f)
+                    val dir = if (lc.direction.length() < 0.001f) Vector3(0f, -0.2f, -1f)
                     else Vector3(lc.direction.x, lc.direction.y, lc.direction.z)
                     environment.add(
                         SpotLight().set(

@@ -62,6 +62,7 @@ enum class ViewportShadingMode(val label: String, val shortLabel: String) {
     SHADED("Shaded (PBR)", "Shaded"),
     UNLIT("Unlit Albedo", "Unlit"),
     FLAT("Flat Color", "Flat"),
+    CLAY("Clay Render", "Clay"),
     WIREFRAME("Wireframe", "Wire"),
     NORMALS("Visualize Normals", "Normals"),
     ;
