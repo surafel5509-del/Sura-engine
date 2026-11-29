@@ -592,9 +592,15 @@ class ProjectManager(private val workspaceRoot: Path) {
 
     private fun atomicWrite(target: Path, content: String) {
         Files.createDirectories(target.parent)
+        val bytes = content.toByteArray(StandardCharsets.UTF_8)
         val tmp = target.parent.resolve("${target.fileName}.tmp")
-        Files.write(tmp, (content).toByteArray(StandardCharsets.UTF_8))
-        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+        try {
+            Files.write(tmp, bytes)
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: Exception) {
+            runCatching { Files.deleteIfExists(tmp) }
+            Files.write(target, bytes)
+        }
     }
 
     private fun copyDirectory(source: Path, target: Path) {

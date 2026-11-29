@@ -1,14 +1,18 @@
 package com.suraengine.android
 
 import android.app.Application
+import android.util.Log
 import com.suraengine.ai.assistant.AiAssistantService
 import com.suraengine.android.platform.SecureCredentialStore
 import com.suraengine.build.BuildPipelineManager
 import com.suraengine.core.engine.SuraServiceContainer
 import com.suraengine.core.project.ProjectManager
+import com.suraengine.core.project.ProjectTemplate
 import com.suraengine.core.settings.EngineSettings
 import com.suraengine.core.settings.EngineSettingsSerializer
+import com.suraengine.editor.console.LogCategory
 import com.suraengine.editor.workspace.EditorWorkspace
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,7 +41,9 @@ class SuraApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val baseDir = (getExternalFilesDir(null) ?: filesDir).toPath()
+        installCrashRecorder()
+
+        val baseDir = resolveWritableBaseDir()
         workspaceRoot = baseDir.resolve("SuraProjects")
         exportsRoot = baseDir.resolve("SuraExports")
         settingsFile = baseDir.resolve("sura_settings.json")
@@ -60,7 +66,45 @@ class SuraApplication : Application() {
         services.register(buildPipeline)
         services.register(credentialStore)
 
-        workspace.openOrCreateDefaultProject()
+        runCatching {
+            workspace.openOrCreateDefaultProject()
+        }.onFailure { err ->
+            Log.e(TAG, "Default project open failed, creating fresh fallback project", err)
+            workspace.console.error(LogCategory.ENGINE, "Startup project load failed (${err.message}); creating fresh workspace.")
+            runCatching {
+                workspace.createNewProject("StarterPlatformer", ProjectTemplate.PLATFORMER_2D)
+            }.onFailure { inner ->
+                Log.e(TAG, "Fallback project creation failed", inner)
+            }
+        }
+    }
+
+    private fun resolveWritableBaseDir(): Path {
+        val external = runCatching { getExternalFilesDir(null) }.getOrNull()
+        if (external != null && canWriteTo(external)) {
+            return external.toPath()
+        }
+        return filesDir.toPath()
+    }
+
+    private fun canWriteTo(dir: File): Boolean = runCatching {
+        if (!dir.exists()) dir.mkdirs()
+        val probe = File(dir, ".sura_write_probe")
+        probe.writeText("ok")
+        probe.delete()
+        true
+    }.getOrDefault(false)
+
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                Log.e(TAG, "Uncaught exception on thread ${thread.name}", throwable)
+                val out = File(filesDir, "last_crash.txt")
+                out.writeText("Thread: ${thread.name}\n${Log.getStackTraceString(throwable)}")
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 
     private fun loadSettings(): EngineSettings {
@@ -74,5 +118,9 @@ class SuraApplication : Application() {
         runCatching {
             Files.write(settingsFile, (EngineSettingsSerializer.toJson(settings)).toByteArray(StandardCharsets.UTF_8))
         }
+    }
+
+    companion object {
+        private const val TAG = "SuraEngine"
     }
 }
