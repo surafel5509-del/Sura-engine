@@ -57,6 +57,32 @@ enum class GizmoAxis {
     RECT_B,
 }
 
+/** Unity-style viewport shading modes for the Scene View. */
+enum class ViewportShadingMode(val label: String, val shortLabel: String) {
+    SHADED("Shaded (PBR)", "Shaded"),
+    UNLIT("Unlit Albedo", "Unlit"),
+    FLAT("Flat Color", "Flat"),
+    WIREFRAME("Wireframe", "Wire"),
+    NORMALS("Visualize Normals", "Normals"),
+    ;
+
+    fun next(): ViewportShadingMode = entries[(ordinal + 1) % entries.size]
+}
+
+/** Quick orbit-camera presets exposed in the 3D viewport sub-bar. */
+enum class CameraPreset3D(val label: String, val shortLabel: String, val yawDegrees: Float, val pitchDegrees: Float) {
+    FREE("Free Orbit", "Free", 38f, 26f),
+    FRONT("Front View", "Front", 0f, 0f),
+    BACK("Back View", "Back", 180f, 0f),
+    LEFT("Left View", "Left", -90f, 0f),
+    RIGHT("Right View", "Right", 90f, 0f),
+    TOP("Top View", "Top", 0f, 89f),
+    ISOMETRIC("Isometric View", "Iso", 45f, 35.264f),
+    ;
+
+    fun next(): CameraPreset3D = entries[(ordinal + 1) % entries.size]
+}
+
 data class Camera2DViewportState(
     var centerX: Float = 0.5f,
     var centerY: Float = 0.2f,
@@ -68,7 +94,44 @@ data class Camera3DViewportState(
     var distance: Float = 12f,
     var yawDegrees: Float = 38f,
     var pitchDegrees: Float = 26f,
-)
+) {
+    /**
+     * Applies an orbit preset, keeping the current focus point and framing distance.
+     * Used by the viewport "Cam Preset" sub-bar and the F1..F7 shortcuts.
+     */
+    fun applyPreset(preset: CameraPreset3D) {
+        yawDegrees = preset.yawDegrees
+        pitchDegrees = preset.pitchDegrees
+        if (preset == CameraPreset3D.ISOMETRIC) distance = distance.coerceAtLeast(14f)
+    }
+
+    fun eyePosition(): Vec3 {
+        val yaw = Math.toRadians(yawDegrees.toDouble())
+        val pitch = Math.toRadians(pitchDegrees.toDouble())
+        val horizontal = distance * kotlin.math.cos(pitch)
+        return Vec3(
+            target.x + (horizontal * sin(yaw)).toFloat(),
+            target.y + (distance * sin(pitch)).toFloat(),
+            target.z + (horizontal * kotlin.math.cos(yaw)).toFloat(),
+        )
+    }
+
+    fun frame(objects: Collection<GameObject>, padding: Float = 1.35f) {
+        if (objects.isEmpty()) return
+        var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var minZ = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE; var maxZ = -Float.MAX_VALUE
+        for (obj in objects) {
+            val p = obj.transform.position
+            val s = obj.transform.scale
+            minX = minOf(minX, p.x - kotlin.math.abs(s.x)); maxX = maxOf(maxX, p.x + kotlin.math.abs(s.x))
+            minY = minOf(minY, p.y - kotlin.math.abs(s.y)); maxY = maxOf(maxY, p.y + kotlin.math.abs(s.y))
+            minZ = minOf(minZ, p.z - kotlin.math.abs(s.z)); maxZ = maxOf(maxZ, p.z + kotlin.math.abs(s.z))
+        }
+        target = Vec3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (minZ + maxZ) * 0.5f)
+        val radius = maxOf(maxX - minX, maxY - minY, maxZ - minZ) * 0.5f
+        distance = (radius * padding * 2.2f).coerceIn(3.5f, 240f)
+    }
+}
 
 object ViewportHitTester {
     /**

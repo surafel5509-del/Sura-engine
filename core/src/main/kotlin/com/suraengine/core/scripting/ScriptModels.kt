@@ -3,6 +3,7 @@ package com.suraengine.core.scripting
 import com.suraengine.core.audio.AudioEngine
 import com.suraengine.core.input.InputSnapshot
 import com.suraengine.core.physics.PhysicsWorld2D
+import com.suraengine.core.physics.PhysicsWorld3D
 import com.suraengine.core.scene.GameObject
 import com.suraengine.core.scene.Scene
 
@@ -36,6 +37,9 @@ class ScriptContext(
     val input: InputSnapshot,
     val onLog: (String) -> Unit = {},
     val onLoadScene: (String) -> Unit = {},
+    val physics3D: PhysicsWorld3D? = null,
+    val onSetCamera3D: ((Float, Float, Float, Float, Float, Float) -> Unit)? = null,
+    val onHudText: ((String) -> Unit)? = null,
 )
 
 data class ScriptExecutionResult(

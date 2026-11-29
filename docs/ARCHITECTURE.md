@@ -44,7 +44,7 @@ Key engineering principles:
                           ▼                 ▼
                  ┌──────────────────────────────────┐
                  │              :core               │
-                 │ Math, Scene Graph, 14 Components,│
+                 │ Math, Scene Graph, 16 Components,│
                  │ JSON Serializer, ProjectManager, │
                  │ Scripting Sandbox/Interpreter,   │
                  │ Animation, Physics Contracts,    │
@@ -56,19 +56,19 @@ Key engineering principles:
 
 | Module | JVM / Android | Dependencies | Responsibilities |
 | :--- | :--- | :--- | :--- |
-| `:core` | Pure Kotlin (JVM 17) | `kotlin-stdlib` only | Vector/Matrix/Ray/Color math, `Scene` & `GameObject` hierarchy, 14 sealed `SuraComponent` types + `ComponentRegistry`, custom `JsonCodec` & versioned `SceneSerializer` / `PrefabAsset`, `ProjectManager` (9-folder layout, templates, auto-recovery, ZIP backup/restore), `AssetDatabase`, `AnimationClip` evaluator, `HeadlessPhysics2DSimulator` + `Collision3DSystem`, `ScriptSecurityValidator` + `SuraScriptInterpreter`, `UndoRedoManager`, `EngineSettings`. |
+| `:core` | Pure Kotlin (JVM 17) | `kotlin-stdlib` only | Vector/Matrix/Ray/Color math, `Scene` & `GameObject` hierarchy, 16 sealed `SuraComponent` types + `ComponentRegistry`, custom `JsonCodec` & versioned `SceneSerializer` / `PrefabAsset`, `ProjectManager` (9-folder layout, templates, auto-recovery, ZIP backup/restore), `AssetDatabase`, `AnimationClip` evaluator, `HeadlessPhysics2DSimulator` + `Collision3DSystem` + `PhysicsWorld3D`, `ProceduralMesh3D` (14 templates, OBJ import/export), `BuiltInAssetPackGenerator` (86 procedural art/model/SFX assets), `ScriptSecurityValidator` + `SuraScriptInterpreter`, `UndoRedoManager`, `EngineSettings`. |
 | `:editor` | Pure Kotlin (JVM 17) | `:core` | `EditorWorkspace` (Play/Pause/Stop state isolation, 15 presets, undoable edits), `ViewportHitTester` (2D/3D picking & gizmo axes), `HierarchyViewModel`, `TimelineController`, `CodeEditorEngine` (lexer/tokenizer, line numbers, auto-indent, search/replace, autocomplete, diagnostics), `ConsoleLogger`. |
 | `:ai` | Pure Kotlin (JVM 17) | `:core`, `:editor` | `AiProvider` abstraction (`OpenAiCompatibleProvider`, `AnthropicProvider`, `OfflineRuleBasedProvider`), zero hardcoded keys, `AiProposal` diff generator, `ProposalApplicator` requiring explicit user review and passing every generated script through `ScriptSecurityValidator`. |
 | `:build-pipeline` | Pure Kotlin (JVM 17) | `:core` | `AndroidBuildConfig`, `ExportValidator`, `AndroidProjectGenerator`, `CompanionGradleExportBackend` (standalone libGDX Android Gradle project ZIP + GitHub Actions workflow + `build-local.sh`), `RemoteBuildServiceBackend` (HTTPS client for remote APK/AAB compilation). |
-| `:runtime-gdx` | Kotlin + libGDX | `:core`, `:editor`, `gdx`, `gdx-box2d`, `gdx-freetype`, `gdx-controllers-core`, `ashley` | `SuraGdxApplication` (`ApplicationAdapter`), `SceneRenderer2D` (grid, parallax, tilemaps, sprites/atlases, particles, 2D lights, touch gizmos, camera bounds), `SceneRenderer3D` (G3D `ModelBatch`, OBJ/G3DJ/G3DB import, directional/point/spot lighting, `AnimationController`), `Box2DPhysicsWorld`, `AshleyEcsBridge`, `GdxAssetCache`, `GdxAudioEngine`, `GdxControllerBridge`, `Scene2DHudOverlay`. |
-| `:android` | Android Application (`minSdk 26`, `targetSdk 35`) | All modules + `gdx-backend-android`, `gdx-controllers-android`, native `.so` ABIs (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), minimal AndroidX | `EditorActivity` (landscape dark charcoal Unity-style IDE), `GdxViewportFragment` (`AndroidFragmentApplication` + drag-and-drop), `InspectorPanelBuilder`, `TimelineView`, `ScriptEditorDialogFragment`, `AiAssistantDialogFragment`, `ProjectHubDialogFragment`, `AndroidBuildDialogFragment`, `SettingsDialogFragment`, `SafAssetImporter`, `SecureCredentialStore`. |
+| `:runtime-gdx` | Kotlin + libGDX | `:core`, `:editor`, `gdx`, `gdx-box2d`, `gdx-freetype`, `gdx-controllers-core`, `ashley` | `SuraGdxApplication` (`ApplicationAdapter`), `SceneRenderer2D` (grid, parallax, tilemaps, sprites/atlases, particles, 2D lights, touch gizmos, camera bounds), `SceneRenderer3D` (G3D `ModelBatch`, PBR-like materials, `DirectionalShadowLight` shadow pass, 40-band sky, distance fog, 8 dynamic lights, 5 viewport shading modes, OBJ/G3DJ/G3DB import, `AnimationController`), `Box2DPhysicsWorld`, `AshleyEcsBridge`, `GdxAssetCache` (case-insensitive asset resolution + model hot-reload), `GdxAudioEngine` (3D spatial voices, bus mixing, live pitch), `GdxControllerBridge`, `Scene2DHudOverlay` (script-driven game HUD). |
+| `:android` | Android Application (`minSdk 26`, `targetSdk 35`) | All modules + `gdx-backend-android`, `gdx-controllers-android`, native `.so` ABIs (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), minimal AndroidX | `EditorActivity` (landscape dark charcoal Unity-style IDE), `GdxViewportFragment` (`AndroidFragmentApplication` + drag-and-drop), `InspectorPanelBuilder`, `LightingPanelBuilder`, `ModelEditorDialogFragment`, `TextureEditorDialogFragment` + `PixelCanvasView`, `SpriteSheetEditorDialogFragment`, `MeshPreview3DView`, `TimelineView`, `ScriptEditorDialogFragment`, `AiAssistantDialogFragment`, `ProjectHubDialogFragment`, `AndroidBuildDialogFragment`, `SettingsDialogFragment`, `SafAssetImporter`, `SecureCredentialStore`. |
 
 ---
 
 ## 3. Component & Scene Architecture
 
 SURA ENGINE uses a hybrid **Scene Graph + Ashley ECS Runtime Bridge**:
-- **Authoring / Serialization Layer (`:core`)**: Hierarchical `GameObject` tree with parent-child transforms (`worldTransform`), `PrefabAsset` instantiation, and 14 typed sealed `SuraComponent` definitions:
+- **Authoring / Serialization Layer (`:core`)**: Hierarchical `GameObject` tree with parent-child transforms (`worldTransform`), `PrefabAsset` instantiation, and 16 typed sealed `SuraComponent` definitions:
   1. `TransformComponent` (position, rotation, scale)
   2. `SpriteRendererComponent` (textures, sprite sheets/atlases, tint, flip, sorting layer/order)
   3. `MeshRendererComponent` (primitives + OBJ/G3DJ/G3DB models, PBR-like metallic/roughness metadata & Blinn-Phong G3D material rendering)
@@ -76,14 +76,38 @@ SURA ENGINE uses a hybrid **Scene Graph + Ashley ECS Runtime Bridge**:
   5. `LightComponent` (Directional, Point, Spot, 2D Point/Ambient)
   6. `Rigidbody2DComponent` (Box2D Dynamic/Static/Kinematic body properties)
   7. `Collider2DComponent` (Box/Circle/Capsule/Polygon fixtures, trigger sensor, friction, restitution)
-  8. `Collider3DComponent` (Box/Sphere/Capsule AABB/broadphase 3D collision & raycasting)
-  9. `AudioSourceComponent` (Sound effects & streaming Music, loop, playOnAwake, pitch, volume)
-  10. `AnimatorComponent` (keyframe clip playback, speed, loop)
-  11. `ParticleEmitterComponent` (2D/3D particle rate, lifetime, speed, start/end colors)
-  12. `ScriptComponent` (attaches a sandboxed Java `SuraBehaviour` script + inspector properties)
-  13. `TileMapComponent` (multi-layer 2D tile grids with tileset atlas slicing & collision flag)
-  14. `ParallaxComponent` (horizontal/vertical parallax background scrolling layers)
-- **Runtime Execution Layer (`:runtime-gdx`)**: When Play Mode begins, `AshleyEcsBridge` populates an Ashley `Engine` with entities and systems (`ScriptSystem`, `AnimationSystem`, `AudioAwakeSystem`, `Collision3DSystem`), synchronized every fixed/variable step with `Box2DPhysicsWorld` (`1/60s` fixed accumulator).
+  8. `Rigidbody3DComponent` (v3.0 dynamic/static/kinematic 3D bodies: mass, drag, angular drag, gravity scale, freeze axes, friction, bounciness, linear/angular velocity)
+  9. `Collider3DComponent` (Box/Sphere/Capsule/MeshBounds 3D collision & raycasting, trigger flag)
+  10. `AudioSourceComponent` (Sound effects & streaming Music, loop, playOnAwake, pitch, volume, 2D pan, 3D spatial rolloff + `AudioBus` routing)
+  11. `AudioListenerComponent` (v3.0 master/SFX/music/ambient/vehicle bus volumes + doppler scale)
+  12. `AnimatorComponent` (keyframe clip playback, speed, loop)
+  13. `ParticleEmitterComponent` (2D/3D particle rate, lifetime, speed, start/end colors)
+  14. `ScriptComponent` (attaches a sandboxed Java `SuraBehaviour` script + inspector properties)
+  15. `TileMapComponent` (multi-layer 2D tile grids with tileset atlas slicing & collision flag)
+  16. `ParallaxComponent` (horizontal/vertical parallax background scrolling layers)
+- **Runtime Execution Layer (`:runtime-gdx`)**: When Play Mode begins, `AshleyEcsBridge` populates an Ashley `Engine` with entities and systems (`ScriptSystem`, `AnimationSystem`, `AudioAwakeSystem`, `Collision3DSystem`), synchronized every fixed/variable step with `Box2DPhysicsWorld` and (v3.0) `PhysicsWorld3D` (`1/60s` fixed accumulator).
+
+### 3.1 v3.0 3D Pipeline
+
+| Stage | Implementation | Notes |
+| :--- | :--- | :--- |
+| Environment | `SceneRenderer3D.rebuildEnvironment` | Hemisphere ambient (`AmbientLight` + opposite `DirectionalLight`), up to 8 scene lights mapped from `LightComponent` (direction, color, intensity, range, spot angle), sun direction derived from `sunAzimuthDeg` / `sunElevationDeg`. |
+| Shadows | `DirectionalShadowLight(1024,1024,70f,70f,1f,220f)` + `ModelBatch(DepthShaderProvider())` | Only enabled when `Gdx.graphics.isGL30Available()`; shadow camera follows the editor camera with 2-unit position snapping to reduce shimmer; failures fall back to unshadowed rendering. |
+| Sky | `renderSky` | 40 horizontal bands interpolating zenith → horizon → ground haze with a blended sun disc; honours `SkyPreset` (Sunny Day, Golden Sunset, Night Starfield, Overcast Studio, Cyberpunk Neon). |
+| Fog | `Material` fog attributes | Linear `fogStart` → `fogEnd` blend toward `fogColor`; disabled per scene. |
+| Materials | `applyMaterial(component, worldPosition)` | Metallic/roughness/specular/emissive, emissive intensity, opacity (blended), UV tiling & offset, diffuse & normal maps, `MaterialShadingMode` (Lit PBR, Unlit, Wireframe…) and 5 viewport shading modes (Shaded/Unlit/Flat/Clay/Wireframe). |
+| Physics | `PhysicsWorld3D` | Deterministic fixed 60 Hz substeps (max 4/frame), broadphase AABB + sphere/AABB narrowphase, friction & restitution impulses, trigger events, `isGrounded`, `raycast`. |
+| Audio | `GdxAudioEngine` | Inverse-distance rolloff, stereo pan from listener right vector, per-bus gain staging, live pitch (`audio.setPitch`), seamless engine loop. |
+| Camera | `syncCameras` + `applyScriptCamera3D` | Editor orbit camera, scene main camera, or script-driven chase camera (`scene.setCamera3D`) with exponential smoothing. |
+
+### 3.2 v3.0 Creative Suite (pure `:android` Views)
+
+| Editor | File | Behaviour |
+| :--- | :--- | :--- |
+| 3D Model Editor | `ui/ModelEditorDialogFragment.kt` | 14 procedural `ModelTemplate3D` meshes, destructive sculpt ops (`subdivide`, `extrudeTopFaces`, `taperY`, `twistY`, `bendZ`, `sculptNoise`, `mirrorX`, `flipNormals`, `generateBoxUVs`), uniform scaling, software `MeshPreview3DView` (painter's algorithm + orbit), writes `Assets/Models/<name>.obj` and applies `CUSTOM_MODEL`. |
+| Texture Painter | `ui/TextureEditorDialogFragment.kt` + `ui/PixelCanvasView.kt` | Pencil/Eraser/Bucket-fill/Eyedropper on a nearest-neighbour zoomed canvas with checkerboard, pixel grid, brush sizes, flip, single-step undo; saves PNG and hot-reloads textures in the GL viewport. |
+| Sprite Sheet Editor | `ui/SpriteSheetEditorDialogFragment.kt` | Grid slicing (1–16 × 1–16), per-frame crop preview, frame scrubber, writes `spriteSheetCols/Rows/frameIndex`. |
+| Lighting Workspace | `ui/LightingPanelBuilder.kt` | Sky presets & swatches, sun azimuth/elevation, ambient, shadows, fog, 3D gravity, scene light list and quick-add of Directional/Point/Spot lights. |
 
 ---
 

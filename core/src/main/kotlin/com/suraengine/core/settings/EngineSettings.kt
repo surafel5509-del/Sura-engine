@@ -84,8 +84,8 @@ data class EngineSettings(
 ) {
     companion object {
         const val ENGINE_NAME = "SURA ENGINE"
-        const val ENGINE_VERSION = "2.0.0"
-        const val RUNTIME_BACKEND = "libGDX 1.13.1 + Box2D + FreeType + Ashley ECS"
+        const val ENGINE_VERSION = "3.0.0"
+        const val RUNTIME_BACKEND = "libGDX 1.13.1 + Box2D + 3D Physics + G3D Shadows + 3D Audio"
     }
 }
 

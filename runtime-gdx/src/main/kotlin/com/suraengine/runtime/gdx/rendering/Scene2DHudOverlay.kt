@@ -44,6 +44,7 @@ class Scene2DHudOverlay(
     private val transformReadoutTable: Table
     private val transformReadoutLabel: Label
     private val controlsTable: Table
+    private val gameHudLabel: Label
 
     private var leftHeld = false
     private var rightHeld = false
@@ -94,6 +95,18 @@ class Scene2DHudOverlay(
         topRow.add().width(90f) // Reserve top-right space for XYZ compass
 
         root.add(topRow).top().fillX().expandX().row()
+
+        // Gameplay HUD line injected by scripts via scene.setHudText("...")
+        gameHudLabel = Label("", goldStyle)
+        val gameHudTable = Table().apply {
+            background = readoutBg
+            pad(3f, 12f, 3f, 12f)
+            add(gameHudLabel)
+            isVisible = false
+        }
+        root.add(gameHudTable).top().padTop(4f).row()
+        gameHudTable.name = "gameHud"
+
         root.add().expand().row()
 
         // Virtual touch controls shown during PLAY mode
@@ -160,6 +173,7 @@ class Scene2DHudOverlay(
         stats: DebugStats,
         showFps: Boolean,
         showVirtualControls: Boolean,
+        hudText: String? = null,
     ) {
         val dimText = if (dimensionMode == DimensionMode.MODE_2D) "2D" else "3D"
         val modeLabel = if (mode == EngineMode.EDIT && !showOrientationCompass) "GAME" else mode.name
@@ -175,6 +189,16 @@ class Scene2DHudOverlay(
                     stats.drawCalls,
                 ),
             )
+        }
+
+        val hudTable = stage.root.findActor<Table>("gameHud")
+        if (hudTable != null) {
+            if (!hudText.isNullOrBlank()) {
+                gameHudLabel.setText(hudText)
+                hudTable.isVisible = true
+            } else {
+                hudTable.isVisible = false
+            }
         }
 
         if (!liveTransformText.isNullOrBlank()) {

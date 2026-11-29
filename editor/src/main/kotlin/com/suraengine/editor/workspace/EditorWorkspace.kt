@@ -13,6 +13,8 @@ import com.suraengine.core.engine.EngineMode
 import com.suraengine.core.math.ColorRgba
 import com.suraengine.core.math.Vec2
 import com.suraengine.core.math.Vec3
+import com.suraengine.core.models.ModelTemplate3D
+import com.suraengine.core.models.ProceduralMesh3D
 import com.suraengine.core.project.ProjectManager
 import com.suraengine.core.project.ProjectTemplate
 import com.suraengine.core.project.SuraProject
@@ -28,8 +30,10 @@ import com.suraengine.editor.hierarchy.HierarchyTreeModel
 import com.suraengine.editor.timeline.TimelineController
 import com.suraengine.editor.viewport.Camera2DViewportState
 import com.suraengine.editor.viewport.Camera3DViewportState
+import com.suraengine.editor.viewport.CameraPreset3D
 import com.suraengine.editor.viewport.ToolMode
 import com.suraengine.editor.viewport.TransformSpace
+import com.suraengine.editor.viewport.ViewportShadingMode
 import com.suraengine.editor.viewport.ViewportTab
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -38,6 +42,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 enum class LeftPanelTab { HIERARCHY, ASSETS }
 enum class BottomPanelTab { CONSOLE, PROJECT_FILES, TIMELINE, DEBUG, BUILD_LOGS }
+
+/** Right-dock tabs: the new Lighting workspace sits beside Inspector and Settings. */
+enum class InspectorTab(val label: String) {
+    INSPECTOR("Inspector"),
+    LIGHTING("Lighting"),
+    SETTINGS("Settings"),
+}
 
 enum class ObjectPreset(val label: String) {
     EMPTY("Empty GameObject"),
@@ -49,12 +60,24 @@ enum class ObjectPreset(val label: String) {
     CUBE_3D("3D Cube"),
     SPHERE_3D("3D Sphere"),
     CYLINDER_3D("3D Cylinder"),
+    CAPSULE_3D("3D Capsule"),
+    TORUS_3D("3D Torus"),
+    PYRAMID_3D("3D Pyramid"),
     PLANE_3D("3D Ground Plane"),
+    RACE_CAR_3D("3D Race Car"),
+    RACING_WHEEL_3D("3D Racing Wheel"),
+    STUNT_RAMP_3D("3D Stunt Ramp"),
+    START_GANTRY_3D("3D Start Gantry"),
+    SKYSCRAPER_3D("3D Skyscraper"),
+    PINE_TREE_3D("3D Pine Tree"),
     CAMERA("Camera"),
     DIRECTIONAL_LIGHT("Directional Light"),
     POINT_LIGHT("Point Light"),
+    SPOT_LIGHT("Spot Light"),
     LIGHT_2D("2D Radial Light"),
     AUDIO_SOURCE("Audio Source"),
+    AUDIO_LISTENER("Audio Listener"),
+    RIGIDBODY_3D("3D Rigidbody"),
 }
 
 class EditorWorkspace(
@@ -102,6 +125,24 @@ class EditorWorkspace(
 
     val camera2D = Camera2DViewportState()
     val camera3D = Camera3DViewportState()
+
+    // ---- v3.0 Unity-6-class viewport chrome state ----
+    var viewportShading: ViewportShadingMode = ViewportShadingMode.SHADED
+        private set
+    var cameraPreset3D: CameraPreset3D = CameraPreset3D.FREE
+        private set
+    var inspectorTab: InspectorTab = InspectorTab.INSPECTOR
+        private set
+    var isViewportMaximized3D: Boolean = false
+        private set
+    var compactChrome: Boolean = true
+        private set
+    var gizmoSpace: TransformSpace
+        get() = transformSpace
+        set(value) {
+            transformSpace = value
+            notifyStateChanged()
+        }
     var debugStats: DebugStats = DebugStats()
 
     private val _selectedIds = LinkedHashSet<String>()
@@ -314,6 +355,67 @@ class EditorWorkspace(
         notifyStateChanged()
     }
 
+    // ---- v3.0 Viewport Chrome (shading / gizmo space / camera presets) ----
+
+    fun setViewportShading(mode: ViewportShadingMode) {
+        viewportShading = mode
+        console.info(LogCategory.ENGINE, "Viewport shading: ${mode.label}")
+        notifyStateChanged()
+    }
+
+    fun cycleViewportShading(): ViewportShadingMode {
+        setViewportShading(viewportShading.next())
+        return viewportShading
+    }
+
+    fun toggleTransformSpace(): TransformSpace {
+        transformSpace = if (transformSpace == TransformSpace.WORLD) TransformSpace.LOCAL else TransformSpace.WORLD
+        console.info(LogCategory.ENGINE, "Gizmo space: ${transformSpace.name.lowercase().replaceFirstChar { it.uppercase() }}")
+        notifyStateChanged()
+        return transformSpace
+    }
+
+    fun applyCameraPreset(preset: CameraPreset3D) {
+        cameraPreset3D = preset
+        camera3D.applyPreset(preset)
+        notifyStateChanged()
+    }
+
+    fun cycleCameraPreset(): CameraPreset3D {
+        applyCameraPreset(cameraPreset3D.next())
+        return cameraPreset3D
+    }
+
+    /** Frames the current selection (or the whole scene) in the 3D viewport — Unity's "F". */
+    fun frameSelectionInViewport3D() {
+        val targets = if (_selectedIds.isEmpty()) activeScene.objects.values.toList()
+        else _selectedIds.mapNotNull { activeScene.getObject(it) }
+        if (targets.isEmpty()) return
+        camera3D.frame(targets)
+        cameraPreset3D = CameraPreset3D.FREE
+        notifyStateChanged()
+    }
+
+    fun setInspectorTab(tab: InspectorTab) {
+        inspectorTab = tab
+        notifyStateChanged()
+    }
+
+    fun setViewportMaximized3D(maximized: Boolean) {
+        isViewportMaximized3D = maximized
+        notifyStateChanged()
+    }
+
+    fun toggleViewportMaximized3D(): Boolean {
+        setViewportMaximized3D(!isViewportMaximized3D)
+        return isViewportMaximized3D
+    }
+
+    fun setCompactChrome(compact: Boolean) {
+        compactChrome = compact
+        notifyStateChanged()
+    }
+
     // ---- Selection ----
 
     fun selectSingle(id: String?) {
@@ -459,6 +561,59 @@ class EditorWorkspace(
                     LightComponent(lightType = LightType.LIGHT_2D_RADIAL, range = 5f),
                 ),
             )
+            ObjectPreset.CAPSULE_3D -> GameObject(
+                name = uniqueName("Capsule"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.CAPSULE, diffuseColor = ColorRgba.MUTED_BLUE),
+                    Collider3DComponent(shape = ColliderShape3D.CAPSULE, radius = 0.35f),
+                ),
+            )
+            ObjectPreset.TORUS_3D -> GameObject(
+                name = uniqueName("Torus"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.TORUS, diffuseColor = ColorRgba.MUTED_AMBER, metallic = 0.7f, roughness = 0.25f),
+                    Collider3DComponent(shape = ColliderShape3D.MESH_BOUNDS, size = Vec3(1.1f, 0.35f, 1.1f)),
+                ),
+            )
+            ObjectPreset.PYRAMID_3D -> GameObject(
+                name = uniqueName("Pyramid"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.PYRAMID, diffuseColor = ColorRgba.fromHex("#D8B36A")),
+                    Collider3DComponent(shape = ColliderShape3D.BOX),
+                ),
+            )
+            ObjectPreset.RACE_CAR_3D -> createModelPresetObject("RaceCar", ModelTemplate3D.SPORTS_CAR, "sports_car_3d", position)
+            ObjectPreset.RACING_WHEEL_3D -> createModelPresetObject("RacingWheel", ModelTemplate3D.RACING_WHEEL, "racing_wheel_3d", position)
+            ObjectPreset.STUNT_RAMP_3D -> createModelPresetObject("StuntRamp", ModelTemplate3D.RAMP_JUMP, "ramp_jump_3d", position)
+            ObjectPreset.START_GANTRY_3D -> createModelPresetObject("StartGantry", ModelTemplate3D.START_GANTRY, "start_gantry_3d", position)
+            ObjectPreset.SKYSCRAPER_3D -> createModelPresetObject("Skyscraper", ModelTemplate3D.CITY_BUILDING, "city_building_3d", position)
+            ObjectPreset.PINE_TREE_3D -> createModelPresetObject("PineTree", ModelTemplate3D.PINE_TREE, "lowpoly_tree", position)
+            ObjectPreset.SPOT_LIGHT -> GameObject(
+                name = uniqueName("SpotLight"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    LightComponent(lightType = LightType.SPOT, range = 22f, spotAngle = 48f, innerSpotAngle = 22f),
+                ),
+            )
+            ObjectPreset.AUDIO_LISTENER -> GameObject(
+                name = uniqueName("AudioListener"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    AudioListenerComponent(),
+                ),
+            )
+            ObjectPreset.RIGIDBODY_3D -> GameObject(
+                name = uniqueName("Rigidbody3D"),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(primitiveType = PrimitiveMeshType.BOX, diffuseColor = ColorRgba.MUTED_BLUE),
+                    Rigidbody3DComponent(bodyType = PhysicsBodyType.DYNAMIC),
+                    Collider3DComponent(shape = ColliderShape3D.BOX),
+                ),
+            )
             ObjectPreset.AUDIO_SOURCE -> GameObject(
                 name = uniqueName("AudioSource"),
                 components = mutableListOf(
@@ -472,6 +627,91 @@ class EditorWorkspace(
         markDirty("Created ${obj.name}")
         console.info(LogCategory.SCENE, "Created '${obj.name}' (${preset.label})")
         return editorScene.getObject(obj.id)!!
+    }
+
+    /**
+     * Builds a 3D object from one of the [ProceduralMesh3D] templates. When the template has a
+     * matching built-in `.obj` asset it is installed into the project and referenced by the mesh
+     * renderer, so the object can immediately be re-opened in the 3D Model Editor.
+     */
+    private fun createModelPresetObject(
+        baseName: String,
+        template: ModelTemplate3D,
+        builtInAssetId: String,
+        position: Vec3,
+    ): GameObject {
+        val renderer = MeshRendererComponent(
+            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+            diffuseColor = ColorRgba.WHITE,
+            metallic = 0.35f,
+            roughness = 0.4f,
+        )
+        val project = activeProject
+        val entry = BuiltInAssetPackGenerator.catalog.firstOrNull { it.id == builtInAssetId }
+        if (project != null && entry != null) {
+            BuiltInAssetPackGenerator.installAsset(project.rootDir, builtInAssetId)
+            renderer.modelAssetPath = entry.relativePath
+        }
+        val axisScale = when (template) {
+            ModelTemplate3D.START_GANTRY -> Vec3(1f, 1f, 1f)
+            ModelTemplate3D.CITY_BUILDING -> Vec3(1.2f, 2.4f, 1.2f)
+            else -> Vec3.ONE
+        }
+        return GameObject(
+            name = uniqueName(baseName),
+            components = mutableListOf(
+                TransformComponent(position = position.copyOf(), scale = axisScale),
+                renderer,
+                Collider3DComponent(
+                    shape = ColliderShape3D.MESH_BOUNDS,
+                    size = Vec3(1.6f, 1.6f, 1.6f),
+                    isTrigger = true,
+                ),
+            ),
+        )
+    }
+
+    /**
+     * Spawns any editable 3D template (used by the Model Editor's "New Model" flow).
+     */
+    fun spawnModelTemplate3D(template: ModelTemplate3D, position: Vec3 = Vec3(0f, 1f, 0f)): GameObject {
+        val builtIn = MODEL_TEMPLATE_ASSET_IDS[template]
+        return if (builtIn != null) {
+            createModelPresetObject(template.displayName.replace(" ", ""), template, builtIn, position)
+                .also { created ->
+                    undoRedo.execute(CreateObjectCommand(editorScene, created, null))
+                    selectSingle(created.id)
+                    markDirty("Spawned ${template.displayName}")
+                }
+        } else {
+            val mesh = ProceduralMesh3D.createTemplate(template)
+            val obj = GameObject(
+                name = uniqueName(template.displayName.replace(" ", "")),
+                components = mutableListOf(
+                    TransformComponent(position = position.copyOf()),
+                    MeshRendererComponent(
+                        primitiveType = primitiveTypeFor(template),
+                        diffuseColor = ColorRgba.WHITE,
+                    ),
+                    Collider3DComponent(shape = ColliderShape3D.MESH_BOUNDS, size = Vec3(1f, 1f, 1f), isTrigger = true),
+                ),
+            )
+            undoRedo.execute(CreateObjectCommand(editorScene, obj, null))
+            selectSingle(obj.id)
+            markDirty("Spawned ${mesh.name}")
+            editorScene.getObject(obj.id)!!
+        }
+    }
+
+    private fun primitiveTypeFor(template: ModelTemplate3D): PrimitiveMeshType = when (template) {
+        ModelTemplate3D.CUBE -> PrimitiveMeshType.BOX
+        ModelTemplate3D.SPHERE -> PrimitiveMeshType.SPHERE
+        ModelTemplate3D.CYLINDER -> PrimitiveMeshType.CYLINDER
+        ModelTemplate3D.CONE -> PrimitiveMeshType.CONE
+        ModelTemplate3D.TORUS -> PrimitiveMeshType.TORUS
+        ModelTemplate3D.CAPSULE -> PrimitiveMeshType.CAPSULE
+        ModelTemplate3D.PYRAMID -> PrimitiveMeshType.PYRAMID
+        else -> PrimitiveMeshType.BOX
     }
 
     /**
@@ -727,6 +967,19 @@ class EditorWorkspace(
     fun markDirty(reason: String) {
         isDirty = true
         eventBus.publish(EngineEvent.SceneModified(reason))
+    }
+
+    companion object {
+        /** Maps editable mesh templates onto the pre-authored built-in `.obj` assets. */
+        val MODEL_TEMPLATE_ASSET_IDS: Map<ModelTemplate3D, String> = mapOf(
+            ModelTemplate3D.SPORTS_CAR to "sports_car_3d",
+            ModelTemplate3D.RACING_WHEEL to "racing_wheel_3d",
+            ModelTemplate3D.START_GANTRY to "start_gantry_3d",
+            ModelTemplate3D.RAMP_JUMP to "ramp_jump_3d",
+            ModelTemplate3D.ROAD_BARREL to "road_barrel_3d",
+            ModelTemplate3D.CITY_BUILDING to "city_building_3d",
+            ModelTemplate3D.PINE_TREE to "lowpoly_tree",
+        )
     }
 
     private fun uniqueName(base: String): String {

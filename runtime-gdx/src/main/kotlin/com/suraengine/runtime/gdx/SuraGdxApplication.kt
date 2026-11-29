@@ -20,6 +20,7 @@ import com.suraengine.core.math.MathUtil
 import com.suraengine.core.math.Ray3
 import com.suraengine.core.math.Vec2
 import com.suraengine.core.math.Vec3
+import com.suraengine.core.physics.PhysicsWorld3D
 import com.suraengine.core.scene.Scene
 import com.suraengine.core.undo.TransformObjectCommand
 import com.suraengine.editor.console.LogCategory
@@ -61,6 +62,7 @@ class SuraGdxApplication(
     private lateinit var renderer3D: SceneRenderer3D
     private lateinit var hudOverlay: Scene2DHudOverlay
     private lateinit var physics2D: Box2DPhysicsWorld
+    private lateinit var physics3D: PhysicsWorld3D
     private lateinit var ecsBridge: AshleyEcsBridge
     private lateinit var transitionShapes: ShapeRenderer
 
@@ -101,6 +103,16 @@ class SuraGdxApplication(
 
     private var unsubscribeEvents: (() -> Unit)? = null
 
+    private val tmpForward = Vector3()
+    private val tmpRight = Vector3()
+
+    // ---- v3.0 runtime 3D chase camera + script HUD ----
+    private var scriptCameraActive = false
+    private var scriptCameraTarget = Vector3(0f, 1f, 0f)
+    private var scriptCameraPos = Vector3(0f, 4f, 12f)
+    private var scriptHudText: String? = null
+    private var scriptHudTextAge = 0f
+
     override fun create() {
         camera2D = OrthographicCamera()
         camera3D = PerspectiveCamera(60f, 1280f, 720f).apply {
@@ -114,6 +126,7 @@ class SuraGdxApplication(
         renderer3D = SceneRenderer3D(assetCache)
         hudOverlay = Scene2DHudOverlay(assetCache, inputSnapshot)
         physics2D = Box2DPhysicsWorld()
+        physics3D = PhysicsWorld3D()
         ecsBridge = AshleyEcsBridge(workspace.console)
         transitionShapes = ShapeRenderer()
 
@@ -143,6 +156,8 @@ class SuraGdxApplication(
             previous == EngineMode.EDIT && current == EngineMode.PLAY -> {
                 val rtScene = workspace.runtimeScene ?: return
                 physics2D.rebuildFromScene(rtScene)
+                scriptCameraActive = false
+                scriptHudText = null
                 ecsBridge.startSession(
                     project = workspace.activeProject,
                     scene = rtScene,
@@ -156,12 +171,25 @@ class SuraGdxApplication(
                                 val next = pm.loadScene(proj, relPath)
                                 transitionFadeAlpha = 1f
                                 physics2D.rebuildFromScene(next)
-                                ecsBridge.startSession(proj, next, physics2D, audioEngine, inputSnapshot) {}
+                                ecsBridge.startSession(
+                                    project = proj,
+                                    scene = next,
+                                    physics = physics2D,
+                                    audio = audioEngine,
+                                    input = inputSnapshot,
+                                    onRequestSceneLoad = {},
+                                    physics3d = physics3D,
+                                    onSetCamera3D = ::applyScriptCamera3D,
+                                    onHudText = ::applyScriptHudText,
+                                )
                             }.onFailure {
                                 workspace.console.error(LogCategory.SCENE, "Failed runtime scene transition '$relPath': ${it.message}")
                             }
                         }
                     },
+                    physics3d = physics3D,
+                    onSetCamera3D = ::applyScriptCamera3D,
+                    onHudText = ::applyScriptHudText,
                 )
                 engineClock.reset()
                 transitionFadeAlpha = 0.45f
@@ -176,6 +204,9 @@ class SuraGdxApplication(
                 audioEngine.stopAll()
                 ecsBridge.clear()
                 physics2D.dispose()
+                physics3D.clear()
+                scriptCameraActive = false
+                scriptHudText = null
                 inputSnapshot.clearAll()
             }
         }
@@ -215,6 +246,7 @@ class SuraGdxApplication(
             if (mode == EngineMode.PLAY) {
                 controllerBridge.pollInto(inputSnapshot, workspace.settings.input.enableGamepadControllers)
                 physics2D.step(scene, fixedDt)
+                physics3D.step(scene, fixedDt)
                 ecsBridge.update(fixedDt)
             }
         }
@@ -231,6 +263,16 @@ class SuraGdxApplication(
 
         // Update viewport camera from editor camera (SCENE tab) or Main Camera (GAME tab / PLAY mode)
         syncCameras(scene, mode, showEditorOverlays)
+
+        // Push listener transform into the 3D audio mixer (distance attenuation + stereo pan)
+        val fwd = tmpForward.set(camera3D.direction).nor()
+        val right = tmpRight.set(fwd).crs(Vector3.Y).nor()
+        audioEngine.updateSpatial3D(
+            scene,
+            Vec3(camera3D.position.x, camera3D.position.y, camera3D.position.z),
+            Vec3(fwd.x, fwd.y, fwd.z),
+            Vec3(right.x, right.y, right.z),
+        )
 
         val drawCalls = if (dimMode == DimensionMode.MODE_2D) {
             renderer2D.render(
@@ -264,6 +306,7 @@ class SuraGdxApplication(
                 showGrid = workspace.settings.layout.showGrid,
                 debugBounds = workspace.settings.graphics.debugPhysicsOverlay,
                 deltaSeconds = dt,
+                shadingMode = workspace.viewportShading,
             )
             renderer3D.lastDrawCalls
         }
@@ -289,6 +332,8 @@ class SuraGdxApplication(
             activeComponentCount = scene.objects.values.sumOf { it.components.count { c -> c.enabled } },
             drawCalls = drawCalls,
             physicsBodies2D = physics2D.getBodyCount(),
+            physicsBodies3D = physics3D.bodyCount,
+            activeLights = renderer3D.activeLightCount,
             usedMemoryMb = usedMb,
             loadedTextures = assetCache.getLoadedTextureCount(),
             textureMemoryKb = assetCache.getEstimatedTextureMemoryKb(),
@@ -320,7 +365,26 @@ class SuraGdxApplication(
             stats = stats,
             showFps = workspace.settings.graphics.showFpsOverlay,
             showVirtualControls = workspace.settings.input.showVirtualControlsInPlay,
+            hudText = scriptHudText,
         )
+    }
+
+    /** Script hook: `scene.setCamera3D(...)` — smoothed third-person chase camera. */
+    private fun applyScriptCamera3D(x: Float, y: Float, z: Float, tx: Float, ty: Float, tz: Float) {
+        if (!scriptCameraActive) {
+            scriptCameraPos.set(x, y, z)
+        } else {
+            // Exponential smoothing keeps the chase cam fluid without script-side damping.
+            scriptCameraPos.lerp(Vector3(x, y, z), 0.28f)
+        }
+        scriptCameraTarget.set(tx, ty, tz)
+        scriptCameraActive = true
+    }
+
+    /** Script hook: `scene.setHudText(...)` — gameplay HUD line rendered by the overlay. */
+    private fun applyScriptHudText(text: String) {
+        scriptHudText = text
+        scriptHudTextAge = 0f
     }
 
     private fun syncCameras(scene: Scene, mode: EngineMode, useEditorCamera: Boolean) {
@@ -333,6 +397,17 @@ class SuraGdxApplication(
         }
 
         val aspect = if (Gdx.graphics.height > 0) Gdx.graphics.width.toFloat() / Gdx.graphics.height.toFloat() else 16f / 9f
+
+        // Script-driven 3D camera (chase cam from scene.setCamera3D) wins in GAME / PLAY.
+        if (!useEditorCamera && scriptCameraActive) {
+            camera3D.near = 0.1f
+            camera3D.far = 600f
+            camera3D.position.set(scriptCameraPos)
+            camera3D.up.set(Vector3.Y)
+            camera3D.lookAt(scriptCameraTarget)
+            camera3D.update()
+            return
+        }
 
         if (mainCamObj != null) {
             val wt = scene.getWorldTransform(mainCamObj.id)
@@ -414,6 +489,22 @@ class SuraGdxApplication(
         workspace.camera3D.distance = 12f
         workspace.camera3D.yawDegrees = 38f
         workspace.camera3D.pitchDegrees = 26f
+    }
+
+    /** Hot-reloads an edited 3D model (.obj) in the live viewport after the Model Editor saves. */
+    fun invalidateModelCache(relativePath: String) {
+        if (!created) return
+        Gdx.app?.postRunnable {
+            if (created) renderer3D.invalidateModel(relativePath)
+        }
+    }
+
+    /** Drops every cached 3D mesh (used after regenerating the built-in model pack). */
+    fun invalidateAllModels() {
+        if (!created) return
+        Gdx.app?.postRunnable {
+            if (created) renderer3D.invalidateAllModels()
+        }
     }
 
     fun invalidateTextureCache(relativePath: String? = null) {

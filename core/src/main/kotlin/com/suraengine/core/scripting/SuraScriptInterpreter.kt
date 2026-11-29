@@ -2,9 +2,13 @@ package com.suraengine.core.scripting
 
 import com.suraengine.core.components.AudioSourceComponent
 import com.suraengine.core.components.Rigidbody2DComponent
+import com.suraengine.core.components.Rigidbody3DComponent
 import com.suraengine.core.math.MathUtil
+import com.suraengine.core.math.Vec3
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -670,6 +674,27 @@ class SuraScriptInterpreter(
                             t.rotationEuler.z += argF(2)
                             0.0
                         }
+                        "setRotation" -> {
+                            t.rotationEuler.x = argF(0)
+                            t.rotationEuler.y = argF(1)
+                            t.rotationEuler.z = argF(2)
+                            0.0
+                        }
+                        "setRotY" -> { t.rotationEuler.y = argF(0); 0.0 }
+                        "setRotZ" -> { t.rotationEuler.z = argF(0); 0.0 }
+                        "lookAt2D" -> {
+                            val dx = argF(0) - t.position.x
+                            val dy = argF(1) - t.position.y
+                            t.rotationEuler.z = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                            0.0
+                        }
+                        "moveForward3D" -> {
+                            val dist = argF(0)
+                            val rad = Math.toRadians(t.rotationEuler.y.toDouble())
+                            t.position.x -= sin(rad).toFloat() * dist
+                            t.position.z -= cos(rad).toFloat() * dist
+                            0.0
+                        }
                         "setScale" -> {
                             t.scale.x = argF(0, 1f)
                             t.scale.y = argF(1, 1f)
@@ -679,6 +704,8 @@ class SuraScriptInterpreter(
                         "getX" -> t.position.x.toDouble()
                         "getY" -> t.position.y.toDouble()
                         "getZ" -> t.position.z.toDouble()
+                        "getRotX" -> t.rotationEuler.x.toDouble()
+                        "getRotY" -> t.rotationEuler.y.toDouble()
                         "getRotZ" -> t.rotationEuler.z.toDouble()
                         else -> 0.0
                     }
@@ -703,6 +730,30 @@ class SuraScriptInterpreter(
                         else -> 0.0
                     }
                 }
+                "rigidbody3D" -> {
+                    val rb3 = ctx.gameObject.getComponent<Rigidbody3DComponent>()
+                    when (method) {
+                        "setVelocity" -> {
+                            val v = Vec3(argF(0), argF(1), argF(2))
+                            rb3?.linearVelocity = v
+                            ctx.physics3D?.setVelocity(ctx.scene, ctx.gameObject.id, v)
+                            0.0
+                        }
+                        "applyImpulse" -> {
+                            ctx.physics3D?.applyImpulse(ctx.gameObject.id, Vec3(argF(0), argF(1), argF(2)))
+                            0.0
+                        }
+                        "applyForce" -> {
+                            ctx.physics3D?.applyForce(ctx.gameObject.id, Vec3(argF(0), argF(1), argF(2)))
+                            0.0
+                        }
+                        "getVelX" -> (rb3?.linearVelocity?.x ?: 0f).toDouble()
+                        "getVelY" -> (rb3?.linearVelocity?.y ?: 0f).toDouble()
+                        "getVelZ" -> (rb3?.linearVelocity?.z ?: 0f).toDouble()
+                        "isGrounded" -> ctx.physics3D?.isGrounded(ctx.gameObject.id) ?: false
+                        else -> 0.0
+                    }
+                }
                 "input" -> when (method) {
                     "getAxisX" -> ctx.input.axisX.toDouble()
                     "getAxisY" -> ctx.input.axisY.toDouble()
@@ -718,11 +769,39 @@ class SuraScriptInterpreter(
                         val src = ctx.gameObject.getComponent<AudioSourceComponent>()
                         if (src != null && src.audioAssetPath.isNotBlank()) {
                             if (src.isMusic) ctx.audio?.playMusic(src.audioAssetPath, src.volume, src.loop)
+                            else if (src.spatial3D) ctx.audio?.playSpatialForObject(
+                                objectId = ctx.gameObject.id,
+                                assetPath = src.audioAssetPath,
+                                sourcePos = ctx.gameObject.transform.position,
+                                volume = src.volume,
+                                pitch = src.pitch,
+                                minDistance = src.minDistance,
+                                maxDistance = src.maxDistance,
+                                rolloff = src.rolloffFactor,
+                                bus = src.bus,
+                                loop = src.loop,
+                            )
                             else ctx.audio?.playSound(src.audioAssetPath, src.volume, src.pitch, src.loop)
                         }
                         0.0
                     }
                     "playSound" -> { ctx.audio?.playSound(argS(0), argF(1, 1f), argF(2, 1f), false); 0.0 }
+                    "playSpatial3D" -> {
+                        ctx.audio?.playSoundSpatial3D(
+                            assetPath = argS(0),
+                            sourcePos = ctx.gameObject.transform.position,
+                            volume = argF(1, 1f),
+                            pitch = argF(2, 1f),
+                            loop = false,
+                        )
+                        0.0
+                    }
+                    "setPitch" -> {
+                        val p = argF(0, 1f).coerceIn(0.4f, 2.5f)
+                        ctx.gameObject.getComponent<AudioSourceComponent>()?.pitch = p
+                        ctx.audio?.setLoopingPitch(ctx.gameObject.id, p)
+                        0.0
+                    }
                     "playMusic" -> { ctx.audio?.playMusic(argS(0), argF(1, 1f), true); 0.0 }
                     "stopAll" -> { ctx.audio?.stopAll(); 0.0 }
                     else -> 0.0
@@ -731,16 +810,48 @@ class SuraScriptInterpreter(
                     "loadScene" -> { ctx.onLoadScene(argS(0)); 0.0 }
                     "findExists" -> ctx.scene.findByName(argS(0)) != null
                     "getObjectName" -> ctx.gameObject.name
+                    "getObjectX" -> (ctx.scene.findByName(argS(0))?.transform?.position?.x ?: 0f).toDouble()
+                    "getObjectY" -> (ctx.scene.findByName(argS(0))?.transform?.position?.y ?: 0f).toDouble()
+                    "getObjectZ" -> (ctx.scene.findByName(argS(0))?.transform?.position?.z ?: 0f).toDouble()
+                    "setObjectPos" -> {
+                        ctx.scene.findByName(argS(0))?.transform?.position = Vec3(argF(1), argF(2), argF(3))
+                        0.0
+                    }
+                    "setObjectRotY" -> {
+                        ctx.scene.findByName(argS(0))?.transform?.rotationEuler?.y = argF(1)
+                        0.0
+                    }
+                    "setObjectActive" -> {
+                        ctx.scene.findByName(argS(0))?.active = asBool(args.getOrNull(1) ?: true)
+                        0.0
+                    }
+                    "distanceTo" -> {
+                        val other = ctx.scene.findByName(argS(0))
+                        if (other == null) 9999.0
+                        else ctx.gameObject.transform.position.distanceTo(other.transform.position).toDouble()
+                    }
+                    "setCamera3D" -> {
+                        ctx.onSetCamera3D?.invoke(argF(0), argF(1), argF(2), argF(3), argF(4), argF(5))
+                        0.0
+                    }
+                    "setHudText" -> {
+                        ctx.onHudText?.invoke(argS(0))
+                        0.0
+                    }
                     else -> 0.0
                 }
                 "Math" -> when (method) {
                     "sin" -> sin(asDouble(args.getOrNull(0) ?: 0.0))
                     "cos" -> cos(asDouble(args.getOrNull(0) ?: 0.0))
+                    "atan2" -> atan2(asDouble(args.getOrNull(0) ?: 0.0), asDouble(args.getOrNull(1) ?: 0.0))
                     "abs" -> abs(asDouble(args.getOrNull(0) ?: 0.0))
+                    "floor" -> floor(asDouble(args.getOrNull(0) ?: 0.0))
                     "sqrt" -> sqrt(max(0.0, asDouble(args.getOrNull(0) ?: 0.0)))
                     "min" -> min(asDouble(args.getOrNull(0) ?: 0.0), asDouble(args.getOrNull(1) ?: 0.0))
                     "max" -> max(asDouble(args.getOrNull(0) ?: 0.0), asDouble(args.getOrNull(1) ?: 0.0))
                     "clamp" -> MathUtil.clamp(argF(0), argF(1), argF(2)).toDouble()
+                    "rad" -> Math.toRadians(asDouble(args.getOrNull(0) ?: 0.0))
+                    "deg" -> Math.toDegrees(asDouble(args.getOrNull(0) ?: 0.0))
                     else -> 0.0
                 }
                 else -> 0.0

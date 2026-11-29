@@ -15,6 +15,7 @@ import com.suraengine.core.components.ScriptComponent
 import com.suraengine.core.input.InputSnapshot
 import com.suraengine.core.physics.Collision3DSystem
 import com.suraengine.core.physics.PhysicsWorld2D
+import com.suraengine.core.physics.PhysicsWorld3D
 import com.suraengine.core.project.SuraProject
 import com.suraengine.core.scene.GameObject
 import com.suraengine.core.scene.Scene
@@ -50,9 +51,12 @@ class AshleyEcsBridge(
 
     private var activeScene: Scene? = null
     private var physics2D: PhysicsWorld2D? = null
+    private var physics3D: PhysicsWorld3D? = null
     private var audioEngine: AudioEngine? = null
     private var inputSnapshot: InputSnapshot = InputSnapshot()
     private var onSceneTransitionRequest: (String) -> Unit = {}
+    private var onSetCamera3DRequest: ((Float, Float, Float, Float, Float, Float) -> Unit)? = null
+    private var onHudTextRequest: ((String) -> Unit)? = null
 
     private val nodeMapper = ComponentMapper.getFor(SuraGameObjectEcsComponent::class.java)
     private val scriptMapper = ComponentMapper.getFor(RuntimeScriptEcsComponent::class.java)
@@ -103,6 +107,9 @@ class AshleyEcsBridge(
                         input = inputSnapshot,
                         onLog = { msg -> console.info(LogCategory.SCRIPT, "[${go.name}] $msg") },
                         onLoadScene = { path -> onSceneTransitionRequest(path) },
+                        physics3D = physics3D,
+                        onSetCamera3D = { x, y, z, tx, ty, tz -> onSetCamera3DRequest?.invoke(x, y, z, tx, ty, tz) },
+                        onHudText = { text -> onHudTextRequest?.invoke(text) },
                     )
                     for (instance in scriptHolder.instances) {
                         if (!instance.started) {
@@ -150,6 +157,9 @@ class AshleyEcsBridge(
                 input = inputSnapshot,
                 onLog = { msg -> console.info(LogCategory.SCRIPT, "[${go.name}] $msg") },
                 onLoadScene = { path -> onSceneTransitionRequest(path) },
+                physics3D = physics3D,
+                onSetCamera3D = { x, y, z, tx, ty, tz -> onSetCamera3DRequest?.invoke(x, y, z, tx, ty, tz) },
+                onHudText = { text -> onHudTextRequest?.invoke(text) },
             )
             for (inst in scriptMapper.get(entity).instances) {
                 interpreter.invoke(inst, "onCollision", ctx, listOf(otherName))
@@ -164,13 +174,19 @@ class AshleyEcsBridge(
         audio: AudioEngine?,
         input: InputSnapshot,
         onRequestSceneLoad: (String) -> Unit,
+        physics3d: PhysicsWorld3D? = null,
+        onSetCamera3D: ((Float, Float, Float, Float, Float, Float) -> Unit)? = null,
+        onHudText: ((String) -> Unit)? = null,
     ) {
         clear()
         activeScene = scene
         physics2D = physics
+        physics3D = physics3d
         audioEngine = audio
         inputSnapshot = input
         onSceneTransitionRequest = onRequestSceneLoad
+        onSetCamera3DRequest = onSetCamera3D
+        onHudTextRequest = onHudText
 
         for (go in scene.allInHierarchyOrder()) {
             val entity = Entity()
@@ -217,8 +233,25 @@ class AshleyEcsBridge(
             if (scene.isActiveInHierarchy(go.id)) {
                 for (src in go.getComponentsOfType<AudioSourceComponent>()) {
                     if (src.enabled && src.playOnAwake && src.audioAssetPath.isNotBlank()) {
-                        if (src.isMusic) audio?.playMusic(src.audioAssetPath, src.volume, src.loop)
-                        else audio?.playSound(src.audioAssetPath, src.volume, src.pitch, src.loop)
+                        val sourcePos = scene.getWorldTransform(go.id).position
+                        if (src.isMusic) {
+                            audio?.playMusic(src.audioAssetPath, src.volume, src.loop)
+                        } else if (src.spatial3D) {
+                            audio?.playSpatialForObject(
+                                objectId = go.id,
+                                assetPath = src.audioAssetPath,
+                                sourcePos = sourcePos,
+                                volume = src.volume,
+                                pitch = src.pitch,
+                                minDistance = src.minDistance,
+                                maxDistance = src.maxDistance,
+                                rolloff = src.rolloffFactor,
+                                bus = src.bus,
+                                loop = src.loop,
+                            )
+                        } else {
+                            audio?.playSound(src.audioAssetPath, src.volume, src.pitch, src.loop)
+                        }
                     }
                 }
             }
@@ -236,5 +269,9 @@ class AshleyEcsBridge(
     fun clear() {
         engine.removeAllEntities()
         activeScene = null
+        physics3D = null
+        onSetCamera3DRequest = null
+        onHudTextRequest = null
     }
+
 }

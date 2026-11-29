@@ -135,21 +135,39 @@ class ComponentRegistry {
         )
         register(
             ComponentDescriptor(
-                typeId = Collider3DComponent.TYPE_ID,
-                displayName = "Collider 3D (Bounds)",
+                typeId = Rigidbody3DComponent.TYPE_ID,
+                displayName = "Rigidbody 3D",
                 category = ComponentCategory.PHYSICS,
-                description = "Lightweight 3D AABB/Sphere collision & trigger volume.",
+                description = "Full 3D rigid body physics simulation (gravity, drag, impulses, collisions).",
+                factory = { Rigidbody3DComponent() },
+            ),
+        )
+        register(
+            ComponentDescriptor(
+                typeId = Collider3DComponent.TYPE_ID,
+                displayName = "Collider 3D",
+                category = ComponentCategory.PHYSICS,
+                description = "3D Box, Sphere, Capsule, or MeshBounds physics collider & trigger volume.",
                 factory = { Collider3DComponent() },
             ),
         )
         register(
             ComponentDescriptor(
                 typeId = AudioSourceComponent.TYPE_ID,
-                displayName = "Audio Source",
+                displayName = "Audio Source (2D/3D)",
                 category = ComponentCategory.AUDIO,
                 allowMultiple = true,
-                description = "Plays libGDX Sound effects or streaming Music clips.",
+                description = "Plays 2D or 3D spatialized sound effects & music with distance rolloff and stereo pan.",
                 factory = { AudioSourceComponent() },
+            ),
+        )
+        register(
+            ComponentDescriptor(
+                typeId = AudioListenerComponent.TYPE_ID,
+                displayName = "Audio Listener 3D",
+                category = ComponentCategory.AUDIO,
+                description = "3D spatial audio listener and master/SFX/music/vehicle bus mixer.",
+                factory = { AudioListenerComponent() },
             ),
         )
         register(

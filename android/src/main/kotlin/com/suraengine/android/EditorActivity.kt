@@ -29,13 +29,17 @@ import com.suraengine.core.engine.DebugStats
 import com.suraengine.core.engine.DimensionMode
 import com.suraengine.core.engine.EngineMode
 import com.suraengine.core.math.Vec3
+import com.suraengine.core.project.ProjectTemplate
 import com.suraengine.core.scripting.ScriptTemplates
 import com.suraengine.core.settings.EngineSettings
 import com.suraengine.editor.console.LogCategory
+import com.suraengine.editor.viewport.CameraPreset3D
 import com.suraengine.editor.viewport.ToolMode
+import com.suraengine.editor.viewport.TransformSpace
 import com.suraengine.editor.viewport.ViewportTab
 import com.suraengine.editor.workspace.BottomPanelTab
 import com.suraengine.editor.workspace.EditorWorkspace
+import com.suraengine.editor.workspace.InspectorTab
 import com.suraengine.editor.workspace.LeftPanelTab
 import com.suraengine.editor.workspace.ObjectPreset
 import java.nio.charset.StandardCharsets
@@ -73,6 +77,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     private var assetSearchQuery: String = ""
     private var leftSplitMode: Boolean = true
     private var showingProjectSettingsTab: Boolean = false
+    private var lightingTabSelected: Boolean = false
+    private var viewportMaximized: Boolean = false
     private var unsubscribeWorkspace: (() -> Unit)? = null
     private var unsubscribeConsole: (() -> Unit)? = null
 
@@ -274,6 +280,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 3, 2, "Import Asset (SAF)...")
                 menu.add(0, 4, 3, "Validate Missing Assets")
                 menu.add(0, 5, 4, "Engine & Project Settings...")
+                menu.add(0, 6, 5, getString(R.string.demo_deadzone))
+                menu.add(0, 7, 6, getString(R.string.demo_apexdrift))
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openProjectHub()
@@ -281,6 +289,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         3 -> safImportAssetLauncher.launch(arrayOf("*/*"))
                         4 -> runMissingAssetsCheck()
                         5 -> SettingsDialogFragment().show(supportFragmentManager, "settings")
+                        6 -> launchDemo(ProjectTemplate.ZOMBIE_SHOOTER_2D, "DeadZone2D")
+                        7 -> launchDemo(ProjectTemplate.CAR_RACING_3D, "ApexDrift3D")
                     }
                     true
                 }
@@ -324,6 +334,10 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 4, 3, "Open Animator Timeline")
                 menu.add(0, 5, 4, "Open Performance Profiler")
                 menu.add(0, 6, 5, "Toggle Physics / Bounds Debug")
+                menu.add(0, 7, 6, "3D Model Editor...")
+                menu.add(0, 8, 7, "3D / 2D Texture Painter...")
+                menu.add(0, 9, 8, "2D Sprite Sheet Editor...")
+                menu.add(0, 10, 9, "Lighting Workspace")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openAssetLibrary()
@@ -334,6 +348,16 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         6 -> {
                             workspace.settings.graphics.debugPhysicsOverlay = !workspace.settings.graphics.debugPhysicsOverlay
                             workspace.notifyStateChanged()
+                        }
+                        7 -> openModelEditor()
+                        8 -> openTextureEditor()
+                        9 -> openSpriteSheetEditor()
+                        10 -> {
+                            lightingTabSelected = true
+                            showingProjectSettingsTab = false
+                            workspace.setInspectorTab(InspectorTab.LIGHTING)
+                            refreshRightTabs()
+                            refreshInspectorUi()
                         }
                     }
                     true
@@ -437,12 +461,147 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             refreshViewportTabs()
         }
         findViewById<View>(R.id.btnFocusSelected).setOnClickListener {
-            viewportFragment?.gdxApp?.focusOnSelected()
+            if (workspace.dimensionMode == DimensionMode.MODE_3D) {
+                workspace.frameSelectionInViewport3D()
+                refreshViewportChrome()
+            } else {
+                viewportFragment?.gdxApp?.focusOnSelected()
+            }
         }
         findViewById<View>(R.id.btnResetCamera).setOnClickListener {
             resetViewportCamera()
         }
+
+        // ---- v3.0 viewport sub-bar ----
+        findViewById<View>(R.id.btnGizmoSpace).setOnClickListener {
+            workspace.toggleTransformSpace()
+            refreshViewportChrome()
+        }
+        findViewById<View>(R.id.btnShadingMode).setOnClickListener {
+            workspace.cycleViewportShading()
+            refreshViewportChrome()
+        }
+        findViewById<View>(R.id.btnCamPreset).setOnClickListener { v ->
+            PopupMenu(this, v).apply {
+                CameraPreset3D.entries.forEachIndexed { idx, preset -> menu.add(0, idx, idx, preset.label) }
+                setOnMenuItemClickListener { item ->
+                    workspace.applyCameraPreset(CameraPreset3D.entries[item.itemId])
+                    refreshViewportChrome()
+                    true
+                }
+                show()
+            }
+        }
+        findViewById<View>(R.id.btnMaximizeViewport).setOnClickListener {
+            toggleViewportMaximized()
+        }
+        findViewById<View>(R.id.btnModelEditor).setOnClickListener { openModelEditor() }
+        findViewById<View>(R.id.btnSpriteSheetEditor).setOnClickListener { openSpriteSheetEditor() }
+
         refreshViewportTabs()
+        refreshViewportChrome()
+    }
+
+    private fun refreshViewportChrome() {
+        val is3D = workspace.dimensionMode == DimensionMode.MODE_3D
+        val subBar = findViewById<View>(R.id.viewportSubBar)
+        subBar.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.btnGizmoSpace).apply {
+            text = if (workspace.transformSpace == TransformSpace.LOCAL) "Local" else "World"
+            isEnabled = is3D
+            alpha = if (is3D) 1f else 0.45f
+        }
+        findViewById<TextView>(R.id.btnShadingMode).apply {
+            text = workspace.viewportShading.shortLabel
+            isEnabled = is3D
+            alpha = if (is3D) 1f else 0.45f
+        }
+        findViewById<TextView>(R.id.btnCamPreset).apply {
+            text = workspace.cameraPreset3D.shortLabel
+            isEnabled = is3D
+            alpha = if (is3D) 1f else 0.45f
+        }
+        findViewById<TextView>(R.id.btnMaximizeViewport).text = if (viewportMaximized) "Restore" else "Maximize"
+    }
+
+    private fun toggleViewportMaximized() {
+        viewportMaximized = !viewportMaximized
+        val vis = if (viewportMaximized) View.GONE else View.VISIBLE
+        leftPanel.visibility = vis
+        bottomPanel.visibility = vis
+        rightPanel.visibility = vis
+        findViewById<View>(R.id.splitterLeft).visibility = vis
+        findViewById<View>(R.id.splitterBottom).visibility = vis
+        findViewById<View>(R.id.splitterRight).visibility = vis
+        findViewById<View>(R.id.btnToggleLeft).visibility = vis
+        findViewById<View>(R.id.btnToggleBottom).visibility = vis
+        findViewById<View>(R.id.btnToggleRight).visibility = vis
+        workspace.setViewportMaximized3D(viewportMaximized)
+        refreshViewportChrome()
+    }
+
+    private fun openModelEditor() {
+        if (workspace.activeProject == null) {
+            workspace.console.warn(LogCategory.ENGINE, "Open or create a project to use the 3D Model Editor.")
+            return
+        }
+        ModelEditorDialogFragment.newInstance(workspace.primarySelectedObject?.id).apply {
+            onModelSaved = { path ->
+                viewportFragment?.gdxApp?.invalidateModelCache(path)
+                workspace.assetDatabase?.refresh()
+                TextureThumbnailCache.clear()
+                refreshInspectorUi()
+            }
+        }.show(supportFragmentManager, "model_editor")
+    }
+
+    private fun openTextureEditor() {
+        if (workspace.activeProject == null) {
+            workspace.console.warn(LogCategory.ENGINE, "Open or create a project to use the Texture Painter.")
+            return
+        }
+        TextureEditorDialogFragment.newInstance(workspace.primarySelectedObject?.id).apply {
+            onTextureSaved = { path ->
+                viewportFragment?.gdxApp?.invalidateTextureCache(path)
+                TextureThumbnailCache.clear()
+                refreshAssetsUi()
+                refreshInspectorUi()
+            }
+        }.show(supportFragmentManager, "texture_editor")
+    }
+
+    private fun openSpriteSheetEditor() {
+        if (workspace.activeProject == null) {
+            workspace.console.warn(LogCategory.ENGINE, "Open or create a project to use the Sprite Sheet Editor.")
+            return
+        }
+        SpriteSheetEditorDialogFragment.newInstance(workspace.primarySelectedObject?.id).apply {
+            onApplied = {
+                viewportFragment?.gdxApp?.invalidateTextureCache(null)
+                refreshInspectorUi()
+            }
+        }.show(supportFragmentManager, "sprite_sheet_editor")
+    }
+
+    /** Flagship demo launchers (DeadZone 2D / Apex Drift 3D). */
+    private fun launchDemo(template: ProjectTemplate, projectName: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Create ${template.displayName}?")
+            .setMessage("This creates a fully playable flagship demo project (${template.description}) and opens it in the editor.")
+            .setPositiveButton("Create") { _, _ ->
+                runCatching {
+                    workspace.createNewProject(projectName, template)
+                    workspace.assetDatabase?.refresh()
+                    TextureThumbnailCache.clear()
+                    viewportFragment?.gdxApp?.invalidateTextureCache(null)
+                    refreshAllUi()
+                    workspace.console.success(LogCategory.ENGINE, "Flagship demo '$projectName' ready — press PLAY!")
+                }.onFailure {
+                    workspace.console.error(LogCategory.ENGINE, "Demo creation failed: ${it.message}")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun resetViewportCamera() {
@@ -453,6 +612,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         workspace.camera3D.yawDegrees = 45f
         workspace.camera3D.pitchDegrees = 28f
         workspace.camera3D.distance = 12f
+        workspace.applyCameraPreset(CameraPreset3D.FREE)
+        refreshViewportChrome()
     }
 
     private fun refreshViewportTabs() {
@@ -614,11 +775,22 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     private fun setupRightPanel() {
         findViewById<View>(R.id.tabInspector).setOnClickListener {
             showingProjectSettingsTab = false
+            lightingTabSelected = false
+            workspace.setInspectorTab(InspectorTab.INSPECTOR)
             refreshRightTabs()
             refreshInspectorUi()
         }
         findViewById<View>(R.id.tabProjectSettings).setOnClickListener {
             showingProjectSettingsTab = true
+            lightingTabSelected = false
+            workspace.setInspectorTab(InspectorTab.SETTINGS)
+            refreshRightTabs()
+            refreshInspectorUi()
+        }
+        findViewById<View>(R.id.tabLighting).setOnClickListener {
+            showingProjectSettingsTab = false
+            lightingTabSelected = true
+            workspace.setInspectorTab(InspectorTab.LIGHTING)
             refreshRightTabs()
             refreshInspectorUi()
         }
@@ -631,10 +803,14 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     private fun refreshRightTabs() {
         val tabInsp = findViewById<TextView>(R.id.tabInspector)
         val tabProj = findViewById<TextView>(R.id.tabProjectSettings)
-        tabInsp.setBackgroundResource(if (!showingProjectSettingsTab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
-        tabInsp.setTextColor(if (!showingProjectSettingsTab) Color.WHITE else Color.parseColor("#99A6BA"))
-        tabProj.setBackgroundResource(if (showingProjectSettingsTab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
-        tabProj.setTextColor(if (showingProjectSettingsTab) Color.WHITE else Color.parseColor("#99A6BA"))
+        val tabLight = findViewById<TextView>(R.id.tabLighting)
+        fun style(tab: TextView, active: Boolean) {
+            tab.setBackgroundResource(if (active) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
+            tab.setTextColor(if (active) Color.WHITE else Color.parseColor("#99A6BA"))
+        }
+        style(tabInsp, !showingProjectSettingsTab && !lightingTabSelected)
+        style(tabProj, showingProjectSettingsTab && !lightingTabSelected)
+        style(tabLight, lightingTabSelected)
     }
 
     private fun promptAddComponent() {
@@ -813,6 +989,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     // ---- UI REFRESH ----
 
     private fun refreshAllUi() {
+        refreshViewportChrome()
         val projName = workspace.activeProject?.config?.name ?: "No Project"
         val dirtyMark = if (workspace.isDirty) " *" else ""
         txtProjectSceneTitle.text = "$projName / ${workspace.activeScene.name}$dirtyMark"
@@ -871,7 +1048,22 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
     }
 
     private fun refreshInspectorUi() {
-        if (showingProjectSettingsTab) {
+        if (lightingTabSelected) {
+            LightingPanelBuilder.populate(
+                context = this,
+                container = inspectorContainer,
+                workspace = workspace,
+                onRequestColorPick = { currentColor, onPicked ->
+                    ColorPickerDialogFragment.newInstance(currentColor).apply {
+                        onColorSelected = onPicked
+                    }.show(supportFragmentManager, "color_picker")
+                },
+                onMutated = {
+                    refreshToolbarHighlights()
+                    refreshViewportChrome()
+                },
+            )
+        } else if (showingProjectSettingsTab) {
             InspectorPanelBuilder.populateProjectSettings(
                 context = this,
                 container = inspectorContainer,

@@ -20,6 +20,8 @@ data class DebugStats(
     val activeComponentCount: Int = 0,
     val drawCalls: Int = 0,
     val physicsBodies2D: Int = 0,
+    val physicsBodies3D: Int = 0,
+    val activeLights: Int = 0,
     val usedMemoryMb: Float = 0f,
     val loadedTextures: Int = 0,
     val textureMemoryKb: Int = 0,

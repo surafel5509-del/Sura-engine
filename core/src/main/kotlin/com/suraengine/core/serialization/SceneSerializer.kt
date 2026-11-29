@@ -49,8 +49,21 @@ object SceneSerializer {
             .put("name", scene.name)
             .put("dimensionMode", scene.dimensionMode.name)
             .put("gravity2D", encodeVec2(scene.gravity2D))
+            .put("gravity3D", encodeVec3(scene.gravity3D))
             .put("ambientLight", encodeColor(scene.ambientLight))
             .put("clearColor", encodeColor(scene.clearColor))
+            .put("skyPreset", scene.skyPreset.name)
+            .put("skyTopColor", encodeColor(scene.skyTopColor))
+            .put("skyHorizonColor", encodeColor(scene.skyHorizonColor))
+            .put("skyGroundColor", encodeColor(scene.skyGroundColor))
+            .put("sunAzimuthDeg", scene.sunAzimuthDeg)
+            .put("sunElevationDeg", scene.sunElevationDeg)
+            .put("shadowsEnabled", scene.shadowsEnabled)
+            .put("fogEnabled", scene.fogEnabled)
+            .put("fogColor", encodeColor(scene.fogColor))
+            .put("fogDensity", scene.fogDensity)
+            .put("fogStart", scene.fogStart)
+            .put("fogEnd", scene.fogEnd)
             .put("transitionType", scene.transitionType.name)
             .put("transitionDuration", scene.transitionDuration)
 
@@ -76,8 +89,22 @@ object SceneSerializer {
             dimensionMode = runCatching { DimensionMode.valueOf(obj.string("dimensionMode", "MODE_2D")) }
                 .getOrDefault(DimensionMode.MODE_2D),
             gravity2D = obj.obj("gravity2D")?.let { decodeVec2(it) } ?: Vec2(0f, -9.81f),
-            ambientLight = obj.obj("ambientLight")?.let { decodeColor(it) } ?: ColorRgba(0.35f, 0.37f, 0.42f, 1f),
+            gravity3D = obj.obj("gravity3D")?.let { decodeVec3(it) } ?: Vec3(0f, -18.0f, 0f),
+            ambientLight = obj.obj("ambientLight")?.let { decodeColor(it) } ?: ColorRgba(0.38f, 0.42f, 0.48f, 1f),
             clearColor = obj.obj("clearColor")?.let { decodeColor(it) } ?: ColorRgba.CHARCOAL_BG,
+            skyPreset = runCatching { SkyPreset.valueOf(obj.string("skyPreset", "SUNNY_DAY")) }
+                .getOrDefault(SkyPreset.SUNNY_DAY),
+            skyTopColor = obj.obj("skyTopColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#1F5FD1"),
+            skyHorizonColor = obj.obj("skyHorizonColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#9BD0FF"),
+            skyGroundColor = obj.obj("skyGroundColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#2C3440"),
+            sunAzimuthDeg = obj.float("sunAzimuthDeg", 38f),
+            sunElevationDeg = obj.float("sunElevationDeg", 42f),
+            shadowsEnabled = obj.bool("shadowsEnabled", true),
+            fogEnabled = obj.bool("fogEnabled", false),
+            fogColor = obj.obj("fogColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#9BD0FF"),
+            fogDensity = obj.float("fogDensity", 0.014f),
+            fogStart = obj.float("fogStart", 28f),
+            fogEnd = obj.float("fogEnd", 165f),
             transitionType = runCatching { SceneTransitionType.valueOf(obj.string("transitionType", "FADE_BLACK")) }
                 .getOrDefault(SceneTransitionType.FADE_BLACK),
             transitionDuration = obj.float("transitionDuration", 0.35f),
@@ -179,13 +206,24 @@ object SceneSerializer {
                 o.put("modelAssetPath", c.modelAssetPath)
                 o.put("diffuseColor", encodeColor(c.diffuseColor))
                 o.put("specularColor", encodeColor(c.specularColor))
+                o.put("emissiveColor", encodeColor(c.emissiveColor))
+                o.put("emissiveIntensity", c.emissiveIntensity)
+                o.put("metallic", c.metallic)
+                o.put("roughness", c.roughness)
                 o.put("shininess", c.shininess)
                 o.put("diffuseTexturePath", c.diffuseTexturePath)
+                o.put("normalMapPath", c.normalMapPath)
                 o.put("filterMode", c.filterMode.name)
+                o.put("wrapMode", c.wrapMode.name)
                 o.put("tilingX", c.tilingX)
                 o.put("tilingY", c.tilingY)
+                o.put("uvOffsetX", c.uvOffsetX)
+                o.put("uvOffsetY", c.uvOffsetY)
                 o.put("opacity", c.opacity)
                 o.put("castShadows", c.castShadows)
+                o.put("receiveShadows", c.receiveShadows)
+                o.put("doubleSided", c.doubleSided)
+                o.put("shadingMode", c.shadingMode.name)
                 o.put("wireframe", c.wireframe)
                 o.put("animationName", c.animationName)
             }
@@ -205,7 +243,10 @@ object SceneSerializer {
                 o.put("intensity", c.intensity)
                 o.put("range", c.range)
                 o.put("spotAngle", c.spotAngle)
+                o.put("innerSpotAngle", c.innerSpotAngle)
                 o.put("direction", encodeVec3(c.direction))
+                o.put("castShadows", c.castShadows)
+                o.put("shadowBias", c.shadowBias)
             }
             is Rigidbody2DComponent -> {
                 o.put("bodyType", c.bodyType.name)
@@ -231,11 +272,28 @@ object SceneSerializer {
                 c.polygonVertices.forEach { verts.add(encodeVec2(it)) }
                 o.put("polygonVertices", verts)
             }
+            is Rigidbody3DComponent -> {
+                o.put("bodyType", c.bodyType.name)
+                o.put("mass", c.mass)
+                o.put("drag", c.drag)
+                o.put("angularDrag", c.angularDrag)
+                o.put("gravityScale", c.gravityScale)
+                o.put("useGravity", c.useGravity)
+                o.put("freezeRotationX", c.freezeRotationX)
+                o.put("freezeRotationY", c.freezeRotationY)
+                o.put("freezeRotationZ", c.freezeRotationZ)
+                o.put("linearVelocity", encodeVec3(c.linearVelocity))
+                o.put("angularVelocity", encodeVec3(c.angularVelocity))
+                o.put("friction", c.friction)
+                o.put("bounciness", c.bounciness)
+            }
             is Collider3DComponent -> {
                 o.put("shape", c.shape.name)
                 o.put("size", encodeVec3(c.size))
                 o.put("radius", c.radius)
                 o.put("offset", encodeVec3(c.offset))
+                o.put("friction", c.friction)
+                o.put("restitution", c.restitution)
                 o.put("isTrigger", c.isTrigger)
             }
             is AudioSourceComponent -> {
@@ -246,7 +304,21 @@ object SceneSerializer {
                 o.put("loop", c.loop)
                 o.put("playOnAwake", c.playOnAwake)
                 o.put("spatial2D", c.spatial2D)
+                o.put("spatial3D", c.spatial3D)
+                o.put("minDistance", c.minDistance)
                 o.put("maxDistance", c.maxDistance)
+                o.put("rolloffFactor", c.rolloffFactor)
+                o.put("dopplerLevel", c.dopplerLevel)
+                o.put("pan", c.pan)
+                o.put("bus", c.bus.name)
+            }
+            is AudioListenerComponent -> {
+                o.put("masterVolume", c.masterVolume)
+                o.put("sfxVolume", c.sfxVolume)
+                o.put("musicVolume", c.musicVolume)
+                o.put("ambientVolume", c.ambientVolume)
+                o.put("vehicleVolume", c.vehicleVolume)
+                o.put("dopplerScale", c.dopplerScale)
             }
             is AnimatorComponent -> {
                 o.put("animationClipPath", c.animationClipPath)
@@ -350,14 +422,27 @@ object SceneSerializer {
                 modelAssetPath = o.string("modelAssetPath"),
                 diffuseColor = o.obj("diffuseColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#7D8DA3"),
                 specularColor = o.obj("specularColor")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#C8D2DE"),
-                shininess = o.float("shininess", 16f),
+                emissiveColor = o.obj("emissiveColor")?.let { decodeColor(it) } ?: ColorRgba(0f, 0f, 0f, 1f),
+                emissiveIntensity = o.float("emissiveIntensity", 0f),
+                metallic = o.float("metallic", 0.15f),
+                roughness = o.float("roughness", 0.55f),
+                shininess = o.float("shininess", 24f),
                 diffuseTexturePath = o.string("diffuseTexturePath"),
-                filterMode = runCatching { TextureFilterMode.valueOf(o.string("filterMode", "LINEAR")) }
-                    .getOrDefault(TextureFilterMode.LINEAR),
+                normalMapPath = o.string("normalMapPath"),
+                filterMode = runCatching { TextureFilterMode.valueOf(o.string("filterMode", "MIPMAP_LINEAR")) }
+                    .getOrDefault(TextureFilterMode.MIPMAP_LINEAR),
+                wrapMode = runCatching { TextureWrapMode.valueOf(o.string("wrapMode", "REPEAT")) }
+                    .getOrDefault(TextureWrapMode.REPEAT),
                 tilingX = o.float("tilingX", 1f).coerceAtLeast(0.05f),
                 tilingY = o.float("tilingY", 1f).coerceAtLeast(0.05f),
+                uvOffsetX = o.float("uvOffsetX", 0f),
+                uvOffsetY = o.float("uvOffsetY", 0f),
                 opacity = o.float("opacity", 1f),
                 castShadows = o.bool("castShadows", true),
+                receiveShadows = o.bool("receiveShadows", true),
+                doubleSided = o.bool("doubleSided", false),
+                shadingMode = runCatching { MaterialShadingMode.valueOf(o.string("shadingMode", "LIT_PBR")) }
+                    .getOrDefault(MaterialShadingMode.LIT_PBR),
                 wireframe = o.bool("wireframe", false),
                 animationName = o.string("animationName"),
                 enabled = enabled,
@@ -368,7 +453,7 @@ object SceneSerializer {
                 orthographicSize = o.float("orthographicSize", 10f),
                 fieldOfView = o.float("fieldOfView", 60f),
                 nearClip = o.float("nearClip", 0.1f),
-                farClip = o.float("farClip", 300f),
+                farClip = o.float("farClip", 500f),
                 clearColor = o.obj("clearColor")?.let { decodeColor(it) } ?: ColorRgba.CHARCOAL_BG,
                 isMainCamera = o.bool("isMainCamera", true),
                 viewportRect = o.obj("viewportRect")?.let { decodeRect(it) } ?: Rect2(0f, 0f, 1f, 1f),
@@ -378,10 +463,13 @@ object SceneSerializer {
                 lightType = runCatching { LightType.valueOf(o.string("lightType", "DIRECTIONAL")) }
                     .getOrDefault(LightType.DIRECTIONAL),
                 color = o.obj("color")?.let { decodeColor(it) } ?: ColorRgba.fromHex("#FFF6E5"),
-                intensity = o.float("intensity", 1f),
-                range = o.float("range", 12f),
+                intensity = o.float("intensity", 1.2f),
+                range = o.float("range", 18f),
                 spotAngle = o.float("spotAngle", 45f),
-                direction = o.obj("direction")?.let { decodeVec3(it) } ?: Vec3(-0.4f, -1f, -0.3f),
+                innerSpotAngle = o.float("innerSpotAngle", 25f),
+                direction = o.obj("direction")?.let { decodeVec3(it) } ?: Vec3(-0.45f, -1f, -0.35f),
+                castShadows = o.bool("castShadows", true),
+                shadowBias = o.float("shadowBias", 0.004f),
                 enabled = enabled,
             )
             Rigidbody2DComponent.TYPE_ID -> Rigidbody2DComponent(
@@ -413,12 +501,31 @@ object SceneSerializer {
                     ?.toMutableList() ?: mutableListOf(Vec2(-0.5f, -0.5f), Vec2(0.5f, -0.5f), Vec2(0f, 0.5f)),
                 enabled = enabled,
             )
+            Rigidbody3DComponent.TYPE_ID -> Rigidbody3DComponent(
+                bodyType = runCatching { PhysicsBodyType.valueOf(o.string("bodyType", "DYNAMIC")) }
+                    .getOrDefault(PhysicsBodyType.DYNAMIC),
+                mass = o.float("mass", 1f),
+                drag = o.float("drag", 0.08f),
+                angularDrag = o.float("angularDrag", 0.15f),
+                gravityScale = o.float("gravityScale", 1f),
+                useGravity = o.bool("useGravity", true),
+                freezeRotationX = o.bool("freezeRotationX", false),
+                freezeRotationY = o.bool("freezeRotationY", false),
+                freezeRotationZ = o.bool("freezeRotationZ", false),
+                linearVelocity = o.obj("linearVelocity")?.let { decodeVec3(it) } ?: Vec3.ZERO,
+                angularVelocity = o.obj("angularVelocity")?.let { decodeVec3(it) } ?: Vec3.ZERO,
+                friction = o.float("friction", 0.45f),
+                bounciness = o.float("bounciness", 0.12f),
+                enabled = enabled,
+            )
             Collider3DComponent.TYPE_ID -> Collider3DComponent(
                 shape = runCatching { ColliderShape3D.valueOf(o.string("shape", "BOX")) }
                     .getOrDefault(ColliderShape3D.BOX),
                 size = o.obj("size")?.let { decodeVec3(it) } ?: Vec3(1f, 1f, 1f),
                 radius = o.float("radius", 0.5f),
                 offset = o.obj("offset")?.let { decodeVec3(it) } ?: Vec3.ZERO,
+                friction = o.float("friction", 0.45f),
+                restitution = o.float("restitution", 0.1f),
                 isTrigger = o.bool("isTrigger", false),
                 enabled = enabled,
             )
@@ -430,7 +537,22 @@ object SceneSerializer {
                 loop = o.bool("loop", false),
                 playOnAwake = o.bool("playOnAwake", false),
                 spatial2D = o.bool("spatial2D", false),
-                maxDistance = o.float("maxDistance", 20f),
+                spatial3D = o.bool("spatial3D", false),
+                minDistance = o.float("minDistance", 2f),
+                maxDistance = o.float("maxDistance", 45f),
+                rolloffFactor = o.float("rolloffFactor", 1f),
+                dopplerLevel = o.float("dopplerLevel", 0.4f),
+                pan = o.float("pan", 0f),
+                bus = runCatching { AudioBus.valueOf(o.string("bus", "SFX")) }.getOrDefault(AudioBus.SFX),
+                enabled = enabled,
+            )
+            AudioListenerComponent.TYPE_ID -> AudioListenerComponent(
+                masterVolume = o.float("masterVolume", 1f),
+                sfxVolume = o.float("sfxVolume", 1f),
+                musicVolume = o.float("musicVolume", 0.8f),
+                ambientVolume = o.float("ambientVolume", 0.7f),
+                vehicleVolume = o.float("vehicleVolume", 0.9f),
+                dopplerScale = o.float("dopplerScale", 1f),
                 enabled = enabled,
             )
             AnimatorComponent.TYPE_ID -> AnimatorComponent(

@@ -19,6 +19,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -318,6 +319,14 @@ class SceneRenderer2D(
         batch.color = Color.WHITE
     }
 
+    /**
+     * v3.0 2D lighting pass.
+     *
+     * 1. Darkens the visible area with a scene-ambient-derived night mask (only when the scene
+     *    ambient is dim, so bright daytime scenes are unaffected).
+     * 2. Paints soft, multi-ring additive radial lights on top, honoring range + intensity.
+     * 3. Adds a short additive bloom core so lights read like Unity's 2D Global Light pipeline.
+     */
     private fun renderLights2D(scene: Scene, camera: OrthographicCamera) {
         val lights = scene.objects.values
             .filter { scene.isActiveInHierarchy(it.id) }
@@ -325,22 +334,55 @@ class SceneRenderer2D(
                 go.getComponent<LightComponent>()?.takeIf { it.enabled && it.lightType == LightType.LIGHT_2D_RADIAL }
                     ?.let { go to it }
             }
-        if (lights.isEmpty()) return
+
+        val ambientLum = scene.ambientLight.r * 0.2126f + scene.ambientLight.g * 0.7152f + scene.ambientLight.b * 0.0722f
+        val darkness = ((0.92f - ambientLum) * 0.86f).coerceIn(0f, 0.72f)
 
         Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
         shapes.projectionMatrix = camera.combined
+
+        if (darkness > 0.02f) {
+            val halfW = camera.viewportWidth * camera.zoom * 0.5f
+            val halfH = camera.viewportHeight * camera.zoom * 0.5f
+            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+            shapes.begin(ShapeRenderer.ShapeType.Filled)
+            shapes.setColor(0.02f, 0.03f, 0.05f, darkness)
+            shapes.rect(
+                camera.position.x - halfW,
+                camera.position.y - halfH,
+                halfW * 2f,
+                halfH * 2f,
+            )
+            shapes.end()
+            lastDrawCalls++
+        }
+
+        if (lights.isEmpty()) return
+
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         for ((go, light) in lights) {
             val wt = scene.getWorldTransform(go.id)
-            val rings = 4
+            val range = light.range.coerceAtLeast(0.1f)
+            val rings = 10
+            // Outer falloff shells (additive, low alpha each so they build smoothly)
             for (i in rings downTo 1) {
                 val ratio = i.toFloat() / rings
-                val radius = light.range * ratio
-                val alpha = (0.12f * light.intensity * (1.1f - ratio)).coerceIn(0f, 0.45f)
+                val radius = range * ratio
+                val falloff = (1f - ratio).pow(1.35f)
+                val alpha = (0.115f * light.intensity * (falloff + 0.06f)).coerceIn(0f, 0.30f)
+                if (alpha <= 0.001f) continue
                 shapes.setColor(light.color.r, light.color.g, light.color.b, alpha)
-                shapes.circle(wt.position.x, wt.position.y, radius, 28)
+                shapes.circle(wt.position.x, wt.position.y, radius, 48)
             }
+            // Hot core bloom around the source
+            shapes.setColor(
+                (light.color.r * 0.4f + 0.6f).coerceIn(0f, 1f),
+                (light.color.g * 0.4f + 0.6f).coerceIn(0f, 1f),
+                (light.color.b * 0.4f + 0.6f).coerceIn(0f, 1f),
+                (0.22f * light.intensity).coerceIn(0f, 0.35f),
+            )
+            shapes.circle(wt.position.x, wt.position.y, range * 0.16f, 24)
         }
         shapes.end()
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)

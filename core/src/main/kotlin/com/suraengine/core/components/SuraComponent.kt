@@ -11,7 +11,33 @@ enum class PrimitiveMeshType {
     CYLINDER,
     CONE,
     PLANE,
+    CAPSULE,
+    TORUS,
+    PYRAMID,
     CUSTOM_MODEL,
+}
+
+enum class MaterialShadingMode {
+    LIT_PBR,
+    UNLIT,
+    FLAT,
+    WIREFRAME,
+}
+
+enum class SkyPreset(val displayName: String) {
+    SUNNY_DAY("Sunny Day"),
+    GOLDEN_SUNSET("Golden Sunset"),
+    NIGHT_STARFIELD("Night Starfield"),
+    OVERCAST_STUDIO("Overcast Studio"),
+    CYBERPUNK_NEON("Cyberpunk Neon"),
+}
+
+enum class AudioBus {
+    MASTER,
+    SFX,
+    MUSIC,
+    AMBIENT,
+    VEHICLE,
 }
 
 enum class CameraProjection {
@@ -41,6 +67,8 @@ enum class ColliderShape2D {
 enum class ColliderShape3D {
     BOX,
     SPHERE,
+    CAPSULE,
+    MESH_BOUNDS,
 }
 
 enum class TextureFilterMode {
@@ -138,13 +166,24 @@ data class MeshRendererComponent(
     var modelAssetPath: String = "",
     var diffuseColor: ColorRgba = ColorRgba.fromHex("#7D8DA3"),
     var specularColor: ColorRgba = ColorRgba.fromHex("#C8D2DE"),
-    var shininess: Float = 16f,
+    var emissiveColor: ColorRgba = ColorRgba(0f, 0f, 0f, 1f),
+    var emissiveIntensity: Float = 0f,
+    var metallic: Float = 0.15f,
+    var roughness: Float = 0.55f,
+    var shininess: Float = 24f,
     var diffuseTexturePath: String = "",
-    var filterMode: TextureFilterMode = TextureFilterMode.LINEAR,
+    var normalMapPath: String = "",
+    var filterMode: TextureFilterMode = TextureFilterMode.MIPMAP_LINEAR,
+    var wrapMode: TextureWrapMode = TextureWrapMode.REPEAT,
     var tilingX: Float = 1f,
     var tilingY: Float = 1f,
+    var uvOffsetX: Float = 0f,
+    var uvOffsetY: Float = 0f,
     var opacity: Float = 1f,
     var castShadows: Boolean = true,
+    var receiveShadows: Boolean = true,
+    var doubleSided: Boolean = false,
+    var shadingMode: MaterialShadingMode = MaterialShadingMode.LIT_PBR,
     var wireframe: Boolean = false,
     var animationName: String = "",
     override var enabled: Boolean = true,
@@ -154,6 +193,7 @@ data class MeshRendererComponent(
     override fun deepCopy(): MeshRendererComponent = copy(
         diffuseColor = diffuseColor.copyOf(),
         specularColor = specularColor.copyOf(),
+        emissiveColor = emissiveColor.copyOf(),
     )
 
     companion object {
@@ -166,7 +206,7 @@ data class CameraComponent(
     var orthographicSize: Float = 10f,
     var fieldOfView: Float = 60f,
     var nearClip: Float = 0.1f,
-    var farClip: Float = 300f,
+    var farClip: Float = 500f,
     var clearColor: ColorRgba = ColorRgba.CHARCOAL_BG,
     var isMainCamera: Boolean = true,
     var viewportRect: Rect2 = Rect2(0f, 0f, 1f, 1f),
@@ -187,10 +227,13 @@ data class CameraComponent(
 data class LightComponent(
     var lightType: LightType = LightType.DIRECTIONAL,
     var color: ColorRgba = ColorRgba.fromHex("#FFF6E5"),
-    var intensity: Float = 1.0f,
-    var range: Float = 12f,
+    var intensity: Float = 1.2f,
+    var range: Float = 18f,
     var spotAngle: Float = 45f,
-    var direction: Vec3 = Vec3(-0.4f, -1.0f, -0.3f),
+    var innerSpotAngle: Float = 25f,
+    var direction: Vec3 = Vec3(-0.45f, -1.0f, -0.35f),
+    var castShadows: Boolean = true,
+    var shadowBias: Float = 0.004f,
     override var enabled: Boolean = true,
 ) : SuraComponent() {
     override val typeId: String = TYPE_ID
@@ -257,11 +300,41 @@ data class Collider2DComponent(
     }
 }
 
+data class Rigidbody3DComponent(
+    var bodyType: PhysicsBodyType = PhysicsBodyType.DYNAMIC,
+    var mass: Float = 1f,
+    var drag: Float = 0.08f,
+    var angularDrag: Float = 0.15f,
+    var gravityScale: Float = 1f,
+    var useGravity: Boolean = true,
+    var freezeRotationX: Boolean = false,
+    var freezeRotationY: Boolean = false,
+    var freezeRotationZ: Boolean = false,
+    var linearVelocity: Vec3 = Vec3.ZERO,
+    var angularVelocity: Vec3 = Vec3.ZERO,
+    var friction: Float = 0.45f,
+    var bounciness: Float = 0.12f,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): Rigidbody3DComponent = copy(
+        linearVelocity = linearVelocity.copyOf(),
+        angularVelocity = angularVelocity.copyOf(),
+    )
+
+    companion object {
+        const val TYPE_ID = "Rigidbody3D"
+    }
+}
+
 data class Collider3DComponent(
     var shape: ColliderShape3D = ColliderShape3D.BOX,
     var size: Vec3 = Vec3(1f, 1f, 1f),
     var radius: Float = 0.5f,
     var offset: Vec3 = Vec3.ZERO,
+    var friction: Float = 0.45f,
+    var restitution: Float = 0.1f,
     var isTrigger: Boolean = false,
     override var enabled: Boolean = true,
 ) : SuraComponent() {
@@ -285,7 +358,13 @@ data class AudioSourceComponent(
     var loop: Boolean = false,
     var playOnAwake: Boolean = false,
     var spatial2D: Boolean = false,
-    var maxDistance: Float = 20f,
+    var spatial3D: Boolean = false,
+    var minDistance: Float = 2f,
+    var maxDistance: Float = 45f,
+    var rolloffFactor: Float = 1.0f,
+    var dopplerLevel: Float = 0.4f,
+    var pan: Float = 0f,
+    var bus: AudioBus = AudioBus.SFX,
     override var enabled: Boolean = true,
 ) : SuraComponent() {
     override val typeId: String = TYPE_ID
@@ -294,6 +373,24 @@ data class AudioSourceComponent(
 
     companion object {
         const val TYPE_ID = "AudioSource"
+    }
+}
+
+data class AudioListenerComponent(
+    var masterVolume: Float = 1.0f,
+    var sfxVolume: Float = 1.0f,
+    var musicVolume: Float = 0.8f,
+    var ambientVolume: Float = 0.7f,
+    var vehicleVolume: Float = 0.9f,
+    var dopplerScale: Float = 1.0f,
+    override var enabled: Boolean = true,
+) : SuraComponent() {
+    override val typeId: String = TYPE_ID
+
+    override fun deepCopy(): AudioListenerComponent = copy()
+
+    companion object {
+        const val TYPE_ID = "AudioListener"
     }
 }
 

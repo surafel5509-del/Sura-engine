@@ -13,6 +13,15 @@
     <string name="tab_assets">Assets</string>
     <string name="tab_inspector">Inspector</string>
     <string name="tab_project_settings">Project Settings</string>
+    <string name="tab_lighting">Lighting</string>
+    <string name="btn_gizmo_space">World</string>
+    <string name="btn_shading">Shaded</string>
+    <string name="btn_cam_preset">Free</string>
+    <string name="btn_model_editor">Model</string>
+    <string name="btn_sprite_sheet">Sheet</string>
+    <string name="btn_maximize">Maximize</string>
+    <string name="demo_deadzone">Demo: DeadZone 2D</string>
+    <string name="demo_apexdrift">Demo: Apex Drift 3D</string>
     <string name="tab_scene">Scene</string>
     <string name="tab_game">Game</string>
     <string name="tab_console">Console</string>

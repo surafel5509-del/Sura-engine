@@ -1,6 +1,6 @@
-# SURA ENGINE v2.0 Studio
+# SURA ENGINE v3.0 — Unity 6-Class 2D/3D Game Engine
 
-**SURA ENGINE v2.0** is a professional, Godot/Unity-inspired **Android-first 2D/3D game development engine** built with **Kotlin** and **libGDX** (`1.13.1`). Designed for landscape use on Android phones and tablets, it pairs a sleek dark-slate native Android Studio Editor UI with a live libGDX OpenGL ES runtime, precision 2D/3D Move/Rotate/Scale/Rect gizmos with grid & angle snapping, a built-in procedural 50+ Studio Asset Library (pixel-art characters, sprite sheets, terrain tilesets, props, scenic backgrounds, VFX, 3D materials, OBJ models, and synthesized WAV SFX), a pro texture pipeline (Nearest/Linear/Mipmap filtering, Repeat/Clamp/Mirror wrapping, UV tiling & visual thumbnail pickers), real-time 60-sample FPS Profiler graph, Box2D 2D physics, Ashley ECS runtime, sandboxed Java scripting, keyframe animation timeline, and verified Android APK/AAB export.
+**SURA ENGINE v3.0** is a professional, Unity-6-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 5 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
 
 ---
 
@@ -12,7 +12,7 @@
 +---------------------------------------------------------------------------------------------------+
 | Save ↶ ↷ | Sel ✥Move ⟳Rot ⤢Scale ▭Rect ▦Tile ⊞Snap | ▶Play ❚❚ ■ ↻ | 2D/3D | ✦Assets+ | Android AI |
 +----------------------+---------------------------------------------------+------------------------+
-| Hierarchy | [Split]  | [Scene] [Game]                 [Focus] [ResetCam] | Inspector | Proj Sett  |
+| Hierarchy | [Split]  | [Scene] [Game]  World Shaded Cam▾ Maximize  Focus | Inspector | Lighting |
 |  ◉ Main Camera       |                                                   | [x] Player [Tag][Lay]  |
 |  ♟ Player            |         libGDX 2D / 3D Live Studio Viewport       | Transform [X][Y][Z]    |
 |  ▤ Ground            |    (Pixel-Art Starter Scene, XYZ Axis Compass,    | Sprite Renderer        |
@@ -22,7 +22,7 @@
 |  [🖼 hero.png]       | [Console] [Animator] [Profiler] [Build] [Files]   | Rigidbody2D/Collider2D |
 |  [🖼 terrain.png]    | [INFO] Ready · 60 FPS Sparkline · Tex VRAM KB     | [  Add Component  +  ] |
 +----------------------+---------------------------------------------------+------------------------+
-| ● Ready · 14 Objects · Selected: Player                        SURA ENGINE v2.0.0 · Build Android |
+| ● Ready · 14 Objects · Selected: Player                        SURA ENGINE v3.0.0 · Build Android |
 +---------------------------------------------------------------------------------------------------+
 ```
 
@@ -106,14 +106,29 @@ Sura-engine/
 
 ## Core Features Implemented
 
-- **Project Management**: Structured 9-folder project layout (`Assets`, `Scenes`, `Scripts`, `Materials`, `Textures`, `Audio`, `Models`, `Prefabs`, `Settings`), versioned `project.suraproj.json`, 4 project templates (`Empty 2D`, `2D Platformer`, `2D Top-Down`, `Basic 3D`), recent projects, duplicate/delete, auto-recovery snapshots, and SAF ZIP backup/restore.
+- **Project Management**: Structured 9-folder project layout (`Assets`, `Scenes`, `Scripts`, `Materials`, `Textures`, `Audio`, `Models`, `Prefabs`, `Settings`), versioned `project.suraproj.json`, 6 project templates (`Empty 2D`, `2D Platformer`, `2D Top-Down`, `Basic 3D`, **`DeadZone 2D`**, **`Apex Drift 3D`**), recent projects, duplicate/delete, auto-recovery snapshots, and SAF ZIP backup/restore.
 - **Visual 2D/3D Scene Editor**: Hierarchy tree with parent/child nesting, search, duplication, prefabs, undo/redo stack, 2D & 3D touch gizmos (Select/Move/Rotate/Scale), grid & snapping, drag-and-drop asset placement, and dynamic component Inspector.
 - **2D Engine Systems**: Sprite rendering, sprite-sheet frame animation, multi-layer tilemaps, parallax backgrounds, Box2D rigidbodies/colliders/triggers/gravity/raycasts + debug overlay, additive 2D lighting pass, particle emitters, and fade scene transitions.
-- **Extensible 3D Architecture**: libGDX G3D `ModelBatch`, perspective & orthographic cameras, primitive meshes + `.obj`/`.g3dj`/`.g3db` loading, directional/point/spot lighting, `AnimationController` playback, and 3D AABB collision & raycasting.
+- **3D Engine (v3.0)**: libGDX G3D `ModelBatch` with PBR-ish materials (metallic, roughness, specular, emissive, normal maps, opacity, UV tiling), `DirectionalShadowLight` shadow pass with GL3.0 capability detection, 40-band procedural sky (5 presets: Sunny Day / Golden Sunset / Night Starfield / Overcast Studio / Cyberpunk Neon) with sun disc, sun azimuth & elevation, distance fog, hemisphere ambient, 8 dynamic lights per scene, `.obj`/`.g3dj`/`.g3db` loading, `AnimationController` playback, and a pure-Kotlin **`PhysicsWorld3D`** (fixed 60 Hz substeps, box/sphere/capsule/MESH_BOUNDS colliders, friction & restitution impulses, triggers, grounded queries, raycasts).
+- **3D Spatial Audio (v3.0)**: inverse-distance rolloff with stereo pan, per-bus gains from `AudioListenerComponent`, doppler-lite pitch control, seamless engine loop, and `audio.setPitch()` live RPM modulation from scripts.
+- **Unity-6-Style Viewport Chrome (v3.0)**: World/Local gizmo-space toggle, 5 shading modes (Shaded / Unlit / Flat / Clay / Wireframe), 7 camera presets (Free / Front / Back / Left / Right / Top / Isometric), one-tap viewport Maximize/Restore, and a docked **Lighting** tab (sky presets, sun, ambient, shadows, fog, gravity, scene light list + quick-add).
+- **Built-in Creative Suite (v3.0)**: 3D **Model Editor** (14 procedural mesh templates, subdivide/extrude/taper/twist/bend/noise/mirror/flip/box-UV ops, software 3D preview, `Save .OBJ` + `Apply to Object`), **Texture Painter** (Pencil / Eraser / Bucket Fill / Eyedropper, 12-swatch palette, brush sizes, flip, single-step undo, writes PNG and hot-reloads GL), and **Sprite Sheet Editor** (1–16 × 1–16 grid slicing, per-frame preview, frame scrubber, writes `spriteSheetCols/Rows/frameIndex`).
+- **Flagship Playable Demos (v3.0)**: *DeadZone 2D* — top-down zombie shooter with a scripted survivor, 3 infected AI archetypes, tracer/muzzle-flash VFX, medkit & ammo loot, additive flashlight/light pass and night skyline; *Apex Drift 3D* — golden-hour coastal circuit with a rigidbody GT coupe, chase camera, headlight spot lamps, nitro pads, stunt ramp, neon city skyline, spatial engine audio and scripted HUD.
 - **Sandboxed Script Editor**: Java `SuraBehaviour` authoring with syntax highlighting, line numbers, auto-indent, search/replace, context-aware autocomplete, live diagnostics, `ScriptSecurityValidator`, and a bounded-instruction interpreter (`SuraScriptInterpreter`).
 - **Animation Timeline Editor**: Custom touch `TimelineView` with multi-property tracks (`position`, `rotation`, `scale`, `spriteFrame`), linear/step/ease interpolation, live play/scrub preview, and JSON persistence.
 - **Optional AI Assistant**: Provider abstraction (`OpenAI-compatible`, `Anthropic`, `Offline Rule-Based`), Android Keystore AES-256-GCM credential storage (zero hardcoded keys), and mandatory user diff review + security validation before applying any script or scene object change.
 - **Verified Android Build & Export Pipeline**: Pre-export validation (`ExportValidator`) + offline **Companion Gradle Export** (self-contained libGDX Android Gradle project ZIP with `build-local.sh` and `.github/workflows/build-android.yml`) + optional HTTPS **Remote Build Service**.
+
+---
+
+## v3.0 Flagship Demos
+
+Create them from **File ▸ New Project** (or the Assets dock) and press **▶ Play** — everything they need is generated at project creation:
+
+| Template | Scene contents | Scripts |
+| --- | --- | --- |
+| **DeadZone 2D — Zombie Shooter** | `Survivor` + flashlight cone, 3 infected (`Walker` / `Runner` / `Brute`), `MuzzleFlash` & `TracerBullet` VFX, `Medkit_Pickup` / `AmmoCrate_Pickup`, blood decal, ember particles, night skyline parallax, barricades, zero-gravity top-down camera | `ZombieSurvivorController.java`, `ZombieWalkerAI.java`, `ZombieRunnerAI.java`, `ZombieBruteAI.java` |
+| **Apex Drift 3D — Car Racing** | `GT_Racer` (rigidbody + spot headlights + looping engine audio), 34×190 asphalt track, guardrails, start gantry, checkpoint gate, stunt ramp, 2 nitro pads, barrels, skyline towers, pines, golden-sunset sky + fog + shadows | `CarRacingController3D.java` |
 
 ---
 

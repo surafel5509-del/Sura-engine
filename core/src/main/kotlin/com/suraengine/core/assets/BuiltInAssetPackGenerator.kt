@@ -1,5 +1,9 @@
 package com.suraengine.core.assets
 
+import com.suraengine.core.models.ModelTemplate3D
+import com.suraengine.core.models.ProceduralMesh3D
+import com.suraengine.core.scene.Scene
+import com.suraengine.core.serialization.SceneSerializer
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.charset.StandardCharsets
@@ -11,6 +15,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -117,6 +122,55 @@ object BuiltInAssetPackGenerator {
         BuiltInAssetEntry("sfx_laser", "Laser Zap SFX", AssetPackGroup.AUDIO, "Assets/Audio/laser.wav", "Sci-fi descending frequency laser blast", 1f, 1f, false),
         BuiltInAssetEntry("sfx_powerup", "Power-Up Fanfare", AssetPackGroup.AUDIO, "Assets/Audio/powerup.wav", "Ascending major-triad power-up chime", 1f, 1f, false),
         BuiltInAssetEntry("sfx_explosion", "Explosion Boom", AssetPackGroup.AUDIO, "Assets/Audio/explosion.wav", "Low-passed noise explosion effect", 1f, 1f, false),
+
+        // =====================================================================
+        // v3.0 Flagship Assets — DeadZone 2D (top-down zombie survival)
+        // =====================================================================
+        BuiltInAssetEntry("survivor_topdown", "Top-Down Survivor", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/survivor_topdown.png", "Tactical survivor with rifle, top-down shooter view", 0.9f, 0.9f, true, false, 1, 1, true),
+        BuiltInAssetEntry("survivor_sheet", "Survivor 4-Frame Run Sheet", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/survivor_sheet.png", "4-frame top-down run cycle for the survivor", 0.9f, 0.9f, true, false, 4, 1, true),
+        BuiltInAssetEntry("zombie_walker", "Zombie Walker", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/zombie_walker.png", "Shambling infected walker, top-down view", 0.9f, 0.9f, true, false, 1, 1, true),
+        BuiltInAssetEntry("zombie_walker_sheet", "Walker 4-Frame Sheet", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/zombie_walker_sheet.png", "4-frame shambling walk cycle for walkers", 0.9f, 0.9f, true, false, 4, 1, true),
+        BuiltInAssetEntry("zombie_runner", "Zombie Runner", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/zombie_runner.png", "Lean sprinting infected with glowing eyes", 0.9f, 0.9f, true),
+        BuiltInAssetEntry("zombie_brute", "Zombie Brute", AssetPackGroup.CHARACTERS, "Assets/Textures/Characters/zombie_brute.png", "Massive armored brute boss infected", 1.4f, 1.4f, true),
+
+        // DeadZone terrain blocks
+        BuiltInAssetEntry("deadzone_asphalt", "Cracked Asphalt Road", AssetPackGroup.TERRAIN, "Assets/Textures/Terrain/deadzone_asphalt.png", "Cracked night-road asphalt with faded lane paint", 2f, 2f, true, true),
+        BuiltInAssetEntry("deadzone_wall", "Concrete Barricade", AssetPackGroup.TERRAIN, "Assets/Textures/Terrain/deadzone_wall.png", "Weather-stained parking garage barricade", 2f, 0.8f, true, false, 1, 1, true),
+        BuiltInAssetEntry("race_road", "Race Track Tarmac", AssetPackGroup.TERRAIN, "Assets/Textures/Terrain/race_road.png", "Seamless tarmac with white kerb lines", 4f, 4f, true, true),
+        BuiltInAssetEntry("race_kerb", "Red/White Kerb Strip", AssetPackGroup.TERRAIN, "Assets/Textures/Terrain/race_kerb.png", "Classic striped racing kerb strip", 2f, 0.6f, true, true),
+
+        // DeadZone props & pickups
+        BuiltInAssetEntry("muzzle_flash", "Muzzle Flash", AssetPackGroup.VFX, "Assets/Textures/VFX/muzzle_flash.png", "4-point star muzzle flash with hot core", 0.6f, 0.6f, false),
+        BuiltInAssetEntry("tracer_bullet", "Tracer Bullet", AssetPackGroup.VFX, "Assets/Textures/VFX/tracer_bullet.png", "Glowing tracer round streak", 0.35f, 0.35f, false),
+        BuiltInAssetEntry("blood_splatter", "Blood Splatter", AssetPackGroup.VFX, "Assets/Textures/VFX/blood_splatter.png", "Alpha blood splat impact decal", 0.8f, 0.8f, false),
+        BuiltInAssetEntry("medkit_pickup", "Medkit Pickup", AssetPackGroup.PROPS, "Assets/Textures/Props/medkit_pickup.png", "White medkit case with red cross", 0.8f, 0.8f, true, false, 1, 1, true),
+        BuiltInAssetEntry("ammo_crate_pickup", "Ammo Crate Pickup", AssetPackGroup.PROPS, "Assets/Textures/Props/ammo_crate_pickup.png", "Olive military ammo crate", 0.9f, 0.7f, true),
+        BuiltInAssetEntry("survivor_flashlight", "Flashlight Cone", AssetPackGroup.VFX, "Assets/Textures/VFX/survivor_flashlight.png", "Soft additive flashlight cone texture", 1f, 1f, false),
+        BuiltInAssetEntry("checkpoint_gate", "Race Checkpoint Gate", AssetPackGroup.PROPS, "Assets/Textures/Props/checkpoint_gate.png", "Glowing start/finish checkpoint arch", 3f, 1.6f, true, false, 1, 1, true),
+        BuiltInAssetEntry("boost_pad", "Nitro Boost Pad", AssetPackGroup.PROPS, "Assets/Textures/Props/boost_pad.png", "Chevron nitro boost pad decal", 1.2f, 1.2f, true),
+        BuiltInAssetEntry("bg_deadzone_night", "DeadZone Ruined Night", AssetPackGroup.ENVIRONMENTS, "Assets/Textures/Environment/bg_deadzone_night.png", "Burning ruined city skyline at night", 18f, 10f, false),
+
+        // v3.0 PBR material set for 3D racing
+        BuiltInAssetEntry("mat_asphalt", "Asphalt Tarmac PBR", AssetPackGroup.MATERIALS_3D, "Assets/Textures/Materials3D/mat_asphalt.png", "Seamless asphalt tarmac with lane paint", 4f, 4f, false, true),
+        BuiltInAssetEntry("mat_racing_stripe", "Racing Stripe Livery", AssetPackGroup.MATERIALS_3D, "Assets/Textures/Materials3D/mat_racing_stripe.png", "Twin racing stripes over pearl bodywork", 2f, 2f, false),
+        BuiltInAssetEntry("mat_carbon_fiber", "Carbon Fiber Weave", AssetPackGroup.MATERIALS_3D, "Assets/Textures/Materials3D/mat_carbon_fiber.png", "Glossy 2x2 carbon fiber weave", 2f, 2f, false, true),
+        BuiltInAssetEntry("mat_neon_glow", "Neon Emission Strip", AssetPackGroup.MATERIALS_3D, "Assets/Textures/Materials3D/mat_neon_glow.png", "Cyan/magenta emission strip for night tracks", 2f, 2f, false, true),
+
+        // v3.0 editable 3D meshes (.obj) built from ProceduralMesh3D templates
+        BuiltInAssetEntry("sports_car_3d", "Sports Car 3D", AssetPackGroup.MODELS_3D, "Assets/Models/sports_car_3d.obj", "Low-poly sports coupe with cabin & spoiler", 2f, 1f, false),
+        BuiltInAssetEntry("racing_wheel_3d", "Racing Wheel 3D", AssetPackGroup.MODELS_3D, "Assets/Models/racing_wheel_3d.obj", "Wide racing tire with rim spokes", 0.7f, 0.7f, false),
+        BuiltInAssetEntry("start_gantry_3d", "Start Gantry 3D", AssetPackGroup.MODELS_3D, "Assets/Models/start_gantry_3d.obj", "Race start arch with light bar", 4f, 3f, false),
+        BuiltInAssetEntry("ramp_jump_3d", "Stunt Ramp 3D", AssetPackGroup.MODELS_3D, "Assets/Models/ramp_jump_3d.obj", "Inclined stunt jump ramp", 3f, 1.2f, false),
+        BuiltInAssetEntry("road_barrel_3d", "Track Barrel 3D", AssetPackGroup.MODELS_3D, "Assets/Models/road_barrel_3d.obj", "Hazard striped track barrel", 0.8f, 1f, false),
+        BuiltInAssetEntry("city_building_3d", "Skyscraper 3D", AssetPackGroup.MODELS_3D, "Assets/Models/city_building_3d.obj", "Stepped low-poly city skyscraper", 2f, 6f, false),
+
+        // v3.0 synthesized WAV SFX (referenced by the flagship scripts)
+        BuiltInAssetEntry("sfx_gunshot", "Assault Rifle Gunshot", AssetPackGroup.AUDIO, "Assets/Audio/sfx_gunshot.wav", "Sharp transient gunshot with noise tail", 1f, 1f, false, false, 1, 1, true),
+        BuiltInAssetEntry("sfx_zombie_hit", "Zombie Flesh Hit", AssetPackGroup.AUDIO, "Assets/Audio/sfx_zombie_hit.wav", "Wet impact squelch for zombie damage", 1f, 1f, false, false, 1, 1, true),
+        BuiltInAssetEntry("sfx_zombie_groan", "Zombie Groan", AssetPackGroup.AUDIO, "Assets/Audio/sfx_zombie_groan.wav", "Low filtered growl / groan", 1f, 1f, false, false, 1, 1, true),
+        BuiltInAssetEntry("sfx_pickup", "Pickup Chime", AssetPackGroup.AUDIO, "Assets/Audio/sfx_pickup.wav", "Two-tone pickup blip", 1f, 1f, false, false, 1, 1, true),
+        BuiltInAssetEntry("sfx_boost_nitro", "Nitro Boost Jet", AssetPackGroup.AUDIO, "Assets/Audio/sfx_boost_nitro.wav", "Rising whoosh / nitrous thrust", 1f, 1f, false),
+        BuiltInAssetEntry("sfx_car_engine", "Engine Loop (seamless)", AssetPackGroup.AUDIO, "Assets/Audio/sfx_car_engine.wav", "Seamless looping engine hum for vehicle audio", 1f, 1f, false),
     )
 
     fun installStarterPack(projectRoot: Path): Int {
@@ -133,6 +187,21 @@ object BuiltInAssetPackGenerator {
         var count = 0
         for (entry in catalog) {
             if (installAsset(projectRoot, entry.id) != null) count++
+        }
+        return count
+    }
+
+    /**
+     * Installs every built-in asset referenced by [scene] so generated demo templates are
+     * guaranteed to have zero missing assets, without materialising the whole 86-asset pack.
+     */
+    fun installAssetsForScene(projectRoot: Path, scene: Scene): Int {
+        val serialized = runCatching { SceneSerializer.toJson(scene) }.getOrNull() ?: return 0
+        var count = 0
+        for (entry in catalog) {
+            if (serialized.contains("\"${entry.relativePath}\"")) {
+                if (installAsset(projectRoot, entry.id) != null) count++
+            }
         }
         return count
     }
@@ -214,6 +283,49 @@ object BuiltInAssetPackGenerator {
         "sfx_laser" -> synthLaserWav()
         "sfx_powerup" -> synthPowerupWav()
         "sfx_explosion" -> synthExplosionWav()
+
+        // v3.0 DeadZone 2D assets
+        "survivor_topdown" -> drawSurvivorTopDown(0).toPngBytes()
+        "survivor_sheet" -> drawSheet(4) { drawSurvivorTopDown(it) }.toPngBytes()
+        "zombie_walker" -> drawZombieWalker(0).toPngBytes()
+        "zombie_walker_sheet" -> drawSheet(4) { drawZombieWalker(it) }.toPngBytes()
+        "zombie_runner" -> drawZombieRunner().toPngBytes()
+        "zombie_brute" -> drawZombieBrute().toPngBytes()
+        "deadzone_asphalt" -> drawDeadzoneAsphalt().toPngBytes()
+        "deadzone_wall" -> drawDeadzoneWall().toPngBytes()
+        "race_road" -> drawRaceRoad().toPngBytes()
+        "race_kerb" -> drawRaceKerb().toPngBytes()
+        "muzzle_flash" -> drawMuzzleFlash().toPngBytes()
+        "tracer_bullet" -> drawTracerBullet().toPngBytes()
+        "blood_splatter" -> drawBloodSplatter().toPngBytes()
+        "medkit_pickup" -> drawMedkitPickup().toPngBytes()
+        "ammo_crate_pickup" -> drawAmmoCratePickup().toPngBytes()
+        "survivor_flashlight" -> drawFlashlightCone().toPngBytes()
+        "checkpoint_gate" -> drawCheckpointGate().toPngBytes()
+        "boost_pad" -> drawBoostPad().toPngBytes()
+        "bg_deadzone_night" -> drawDeadzoneNightBg().toPngBytes()
+
+        // v3.0 3D materials
+        "mat_asphalt" -> drawAsphalt3D().toPngBytes()
+        "mat_racing_stripe" -> drawRacingStripe3D().toPngBytes()
+        "mat_carbon_fiber" -> drawCarbonFiber3D().toPngBytes()
+        "mat_neon_glow" -> drawNeonGlow3D().toPngBytes()
+
+        // v3.0 3D models — authored through the editable ProceduralMesh3D engine
+        "sports_car_3d" -> buildModelObj(ModelTemplate3D.SPORTS_CAR)
+        "racing_wheel_3d" -> buildModelObj(ModelTemplate3D.RACING_WHEEL)
+        "start_gantry_3d" -> buildModelObj(ModelTemplate3D.START_GANTRY)
+        "ramp_jump_3d" -> buildModelObj(ModelTemplate3D.RAMP_JUMP)
+        "road_barrel_3d" -> buildModelObj(ModelTemplate3D.ROAD_BARREL)
+        "city_building_3d" -> buildModelObj(ModelTemplate3D.CITY_BUILDING)
+
+        // v3.0 synthesized SFX
+        "sfx_gunshot" -> synthGunshotWav()
+        "sfx_zombie_hit" -> synthZombieHitWav()
+        "sfx_zombie_groan" -> synthZombieGroanWav()
+        "sfx_pickup" -> synthPickupWav()
+        "sfx_boost_nitro" -> synthBoostNitroWav()
+        "sfx_car_engine" -> synthCarEngineWav()
         else -> null
     }
 
@@ -1231,8 +1343,648 @@ object BuiltInAssetPackGenerator {
     }
 
     // =========================================================================
+    // v3.0 Flagship Art — DeadZone 2D (top-down zombie survival)
+    // =========================================================================
+
+    private fun drawSheet(frames: Int, size: Int = 32, draw: (Int) -> PixelCanvas): PixelCanvas {
+        val sheet = PixelCanvas(size * frames, size)
+        for (f in 0 until frames) {
+            sheet.blit(draw(f), f * size, 0)
+        }
+        return sheet
+    }
+
+    private fun drawSurvivorTopDown(frame: Int): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val f = ((frame % 4) + 4) % 4
+        val step = when (f) { 1 -> -1; 3 -> 1; 2 -> -2; else -> 0 }
+        val recoil = if (f == 2) 1 else 0
+        val pants = 0xFF3B4A38.toInt()
+        val pantsDark = 0xFF2A3628.toInt()
+        val boot = 0xFF20241C.toInt()
+        val vest = 0xFF4C5B41.toInt()
+        val vestHi = 0xFF66785A.toInt()
+        val webbing = 0xFF2E3527.toInt()
+        val skin = 0xFFE8B98F.toInt()
+        val helmet = 0xFF3F4C36.toInt()
+        val helmetHi = 0xFF5B6B4C.toInt()
+        val gunMetal = 0xFF2B2F35.toInt()
+        val gunHi = 0xFF6E7783.toInt()
+
+        // Feet / legs trailing behind the body (top-down means "down" the screen)
+        c.rect(11 + step, 22, 4, 8, pants)
+        c.rect(11 + step, 28, 4, 3, boot)
+        c.rect(17 - step, 22, 4, 8, pantsDark)
+        c.rect(17 - step, 28, 4, 3, boot)
+
+        // Tactical vest / torso
+        c.ellipse(16f, 18f, 8.5f, 7.5f, vest)
+        c.ellipse(16f, 16.5f, 6.5f, 5f, vestHi)
+        c.rect(11, 19, 10, 2, webbing)
+        c.rect(13, 15, 2, 4, webbing)
+        c.rect(18, 15, 2, 4, webbing)
+        c.set(15, 17, 0xFFFFC94D.toInt())
+        c.set(17, 17, 0xFFFFC94D.toInt())
+
+        // Arms braced on the rifle
+        c.rect(9, 12, 4, 7, vest)
+        c.rect(19, 12, 4, 7, vestHi)
+        c.rect(11, 12, 2, 3, skin)
+        c.rect(19, 12, 2, 3, skin)
+
+        // Rifle pointing "up" (forward) with muzzle + optic
+        c.rect(15, 2 + recoil, 3, 12, gunMetal)
+        c.rect(16, 2 + recoil, 1, 11, gunHi)
+        c.rect(13, 8 + recoil, 8, 2, gunMetal)
+        c.rect(16, 6 + recoil, 1, 2, 0xFF8FE6FF.toInt())
+        c.rect(14, 1 + recoil, 5, 2, 0xFF1B1E22.toInt())
+
+        // Head + helmet with brim highlight
+        c.circle(16f, 14f, 5.2f, skin)
+        c.circle(16f, 13.4f, 4.5f, helmet)
+        c.ellipse(16f, 12.6f, 3.4f, 2.2f, helmetHi)
+        c.rect(13, 14, 7, 1, 0xFF22271D.toInt())
+
+        c.addDarkOutline(0xFF141A12.toInt())
+        return c
+    }
+
+    private fun drawZombieWalker(frame: Int): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val f = ((frame % 4) + 4) % 4
+        val sway = when (f) { 1 -> -2; 3 -> 2; 2 -> -3; else -> 0 }
+        val flesh = 0xFF8FA37C.toInt()
+        val fleshDark = 0xFF6C7E5C.toInt()
+        val rot = 0xFF4E5A42.toInt()
+        val shirt = 0xFF5A4A5C.toInt()
+        val shirtHi = 0xFF6E5B70.toInt()
+        val blood = 0xFF7A2029.toInt()
+        val eye = 0xFFFFE066.toInt()
+
+        // Dragging legs
+        c.rect(12 + sway, 23, 3, 7, 0xFF3B3A44.toInt())
+        c.rect(12 + sway, 28, 4, 3, 0xFF26252C.toInt())
+        c.rect(18 - sway, 24, 3, 6, 0xFF33323B.toInt())
+        c.rect(18 - sway, 28, 4, 3, 0xFF26252C.toInt())
+
+        // Hunched torso
+        c.ellipse(16f, 19f, 8f, 7f, shirt)
+        c.ellipse(15.5f, 17.5f, 5.5f, 4.5f, shirtHi)
+        c.rect(12, 20, 3, 3, blood)
+        c.set(19, 21, blood)
+
+        // Reaching arms (asymmetric = shambling)
+        c.rect(8, 10 + sway, 4, 8, fleshDark)
+        c.rect(7, 9 + sway, 4, 3, flesh)
+        c.rect(21, 11 - sway, 4, 7, flesh)
+        c.rect(22, 10 - sway, 4, 3, fleshDark)
+
+        // Head, jaw agape
+        c.circle(16f, 13f, 5.4f, flesh)
+        c.ellipse(16f, 12f, 4.4f, 3.4f, 0xFFA3B78E.toInt())
+        c.rect(13, 11, 2, 2, eye)
+        c.rect(18, 11, 2, 2, eye)
+        c.set(13, 11, 0xFFFFFFFF.toInt())
+        c.set(18, 11, 0xFFFFFFFF.toInt())
+        c.rect(14, 15, 5, 2, 0xFF34191C.toInt())
+        c.rect(15, 15, 1, 2, 0xFFD8D2B8.toInt())
+        c.rect(17, 15, 1, 2, 0xFFD8D2B8.toInt())
+        c.rect(12, 9, 2, 2, rot)
+        c.rect(20, 14, 2, 2, rot)
+
+        c.addDarkOutline(0xFF1C2018.toInt())
+        return c
+    }
+
+    private fun drawZombieRunner(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val flesh = 0xFF93A87E.toInt()
+        val fleshDark = 0xFF6F8259.toInt()
+        val sinew = 0xFFB44A44.toInt()
+        val cloth = 0xFF3D3742.toInt()
+        val eye = 0xFFFF6A3D.toInt()
+
+        // Sprinting legs, long stride
+        c.rect(10, 22, 3, 8, 0xFF2C2A33.toInt())
+        c.rect(9, 28, 4, 3, 0xFF1C1B21.toInt())
+        c.rect(19, 24, 3, 7, 0xFF2C2A33.toInt())
+        c.rect(19, 29, 4, 3, 0xFF1C1B21.toInt())
+
+        // Lean emaciated torso
+        c.ellipse(16f, 19f, 6.5f, 6f, cloth)
+        c.ellipse(16f, 17.5f, 4f, 4f, fleshDark)
+        c.rect(13, 18, 1, 5, sinew)
+        c.rect(18, 17, 1, 6, sinew)
+
+        // Arms swept back while sprinting
+        c.rect(7, 15, 6, 3, fleshDark)
+        c.rect(21, 16, 6, 3, flesh)
+        c.rect(5, 15, 3, 3, flesh)
+
+        // Head thrust forward with hot eyes
+        c.circle(16f, 12f, 5f, flesh)
+        c.ellipse(16f, 11f, 4f, 3f, 0xFFA8BC92.toInt())
+        c.rect(13, 10, 2, 2, eye)
+        c.rect(18, 10, 2, 2, eye)
+        c.rect(14, 14, 5, 2, 0xFF35181B.toInt())
+        c.rect(15, 14, 1, 2, 0xFFE0DAC0.toInt())
+        c.rect(18, 14, 1, 2, 0xFFE0DAC0.toInt())
+        c.addDarkOutline(0xFF1A1D16.toInt())
+        return c
+    }
+
+    private fun drawZombieBrute(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val hideA = 0xFF6E7F58.toInt()
+        val hideB = 0xFF55643F.toInt()
+        val plate = 0xFF4B4438.toInt()
+        val plateHi = 0xFF6B6350.toInt()
+        val blood = 0xFF8E2420.toInt()
+        val eye = 0xFFFF4A2E.toInt()
+
+        // Heavy legs
+        c.rect(8, 23, 6, 8, hideB)
+        c.rect(18, 23, 6, 8, hideB)
+        c.rect(7, 29, 7, 3, 0xFF2B2A20.toInt())
+        c.rect(18, 29, 7, 3, 0xFF2B2A20.toInt())
+
+        // Massive shoulders + torso
+        c.ellipse(16f, 18f, 12f, 10f, hideA)
+        c.ellipse(16f, 16f, 10f, 7.5f, 0xFF81946A.toInt())
+        c.rect(6, 11, 5, 9, hideB)
+        c.rect(21, 11, 5, 9, hideB)
+        c.rect(9, 14, 14, 3, plate)
+        c.rect(11, 13, 10, 1, plateHi)
+        c.rect(12, 20, 8, 4, plate)
+        c.rect(13, 19, 6, 1, plateHi)
+        c.rect(9, 22, 3, 2, blood)
+
+        // Clawed fists
+        c.circle(7f, 22f, 3.4f, hideA)
+        c.circle(25f, 22f, 3.4f, hideA)
+        c.rect(4, 20, 2, 4, 0xFFDDD2B5.toInt())
+        c.rect(26, 20, 2, 4, 0xFFDDD2B5.toInt())
+
+        // Small hunched head with jaw tusks
+        c.circle(16f, 9.5f, 6f, hideA)
+        c.ellipse(16f, 8.5f, 5f, 3.6f, 0xFF93A67A.toInt())
+        c.rect(12, 7, 3, 2, eye)
+        c.rect(18, 7, 3, 2, eye)
+        c.set(12, 7, 0xFFFFF0B0.toInt())
+        c.set(20, 7, 0xFFFFF0B0.toInt())
+        c.rect(13, 12, 7, 3, 0xFF3A1A18.toInt())
+        c.rect(13, 11, 1, 2, 0xFFE8E0C4.toInt())
+        c.rect(19, 11, 1, 2, 0xFFE8E0C4.toInt())
+        c.rect(10, 5, 3, 3, blood)
+
+        c.addDarkOutline(0xFF181C13.toInt())
+        return c
+    }
+
+    private fun drawDeadzoneAsphalt(): PixelCanvas {
+        val c = PixelCanvas(64, 64)
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                val n = (hash2(x, y, 1201) - 0.5f) * 26f
+                val g = (56 + n).toInt().coerceIn(28, 86)
+                c.set(x, y, rgb(g, g + 2, g + 6))
+            }
+        }
+        // Faded, worn lane dashes down the middle
+        for (y in 0 until 64) {
+            if ((y / 12) % 2 == 0) {
+                val paint = if (hash2(31, y, 7) > 0.82f) 0x33C9BC77 else 0x66E8D98A
+                c.rect(30, y, 4, 12, paint)
+            }
+        }
+        // Cracks
+        var cx = 12
+        for (i in 0 until 26) {
+            val nx = (cx + (hash2(i, 3, 91) * 5f - 2.5f)).toInt().coerceIn(1, 62)
+            val ny = (i * 2.5f).toInt()
+            c.rect(nx, ny, 1, 3, 0xFF17191D.toInt())
+            c.set(nx + 1, ny + 1, 0xFF3A3D44.toInt())
+            cx = nx
+        }
+        var cx2 = 48
+        for (i in 0 until 22) {
+            val nx = (cx2 + (hash2(i, 9, 55) * 5f - 2.5f)).toInt().coerceIn(1, 62)
+            val ny = 30 + (i * 1.6f).toInt()
+            c.rect(nx, ny, 1, 2, 0xFF1A1C20.toInt())
+            cx2 = nx
+        }
+        // Hazard stains
+        c.ellipse(20f, 44f, 6f, 3f, 0x55201208)
+        c.ellipse(50f, 12f, 5f, 2.5f, 0x44201008)
+        return c
+    }
+
+    private fun drawDeadzoneWall(): PixelCanvas {
+        val c = PixelCanvas(64, 26)
+        c.rect(0, 0, 64, 26, 0xFF5B5B56.toInt())
+        for (y in 0 until 26) {
+            for (x in 0 until 64) {
+                if ((y / 13) % 2 == 0 && y == 13) c.set(x, y, 0xFF3E3E3A.toInt())
+            }
+        }
+        for (col in 0 until 2) {
+            val off = if (col == 0) 0 else 32
+            val tint = ((hash2(col, 1, 21) - 0.5f) * 20).toInt()
+            c.rect(off + 1, 1, 30, 11, rgb(104 + tint, 102 + tint, 96 + tint))
+            c.rect(off + 1, 14, 30, 11, rgb(96 + tint, 94 + tint, 89 + tint))
+            c.rect(off + 1, 1, 30, 2, rgb(130 + tint, 128 + tint, 120 + tint))
+            c.rect(off + 1, 14, 30, 2, rgb(124 + tint, 122 + tint, 114 + tint))
+        }
+        // Rust bleeding + moss
+        c.rect(9, 4, 2, 9, 0xFF6B4A2E.toInt())
+        c.rect(41, 15, 2, 8, 0xFF5F4128.toInt())
+        c.ellipse(54f, 24f, 7f, 3f, 0xFF3E5B36.toInt())
+        c.outlineRect(0, 0, 64, 26, 0xFF2B2B27.toInt())
+        return c
+    }
+
+    private fun drawRaceRoad(): PixelCanvas {
+        val c = PixelCanvas(128, 128)
+        for (y in 0 until 128) {
+            for (x in 0 until 128) {
+                val n = (hash2(x, y, 411) - 0.5f) * 16f
+                val g = (62 + n).toInt().coerceIn(38, 88)
+                c.set(x, y, rgb(g, g + 1, g + 4))
+            }
+        }
+        // Twin white edge lines
+        c.rect(6, 0, 5, 128, 0xFFDDE2E8.toInt())
+        c.rect(117, 0, 5, 128, 0xFFDDE2E8.toInt())
+        // Centre dashed line
+        for (y in 0 until 128 step 32) {
+            c.rect(62, y, 4, 18, 0xFFE8C64A.toInt())
+        }
+        return c
+    }
+
+    private fun drawRaceKerb(): PixelCanvas {
+        val c = PixelCanvas(64, 16)
+        for (i in 0 until 8) {
+            c.rect(i * 8, 0, 8, 16, if (i % 2 == 0) 0xFFD63838.toInt() else 0xFFF3F4F6.toInt())
+        }
+        for (y in 0 until 16) {
+            for (x in 0 until 64) {
+                val n = ((hash2(x, y, 77) - 0.5f) * 22f).toInt()
+                val cur = c.pixels[y * 64 + x]
+                val r = ((cur ushr 16) and 0xFF) + n
+                val g = ((cur ushr 8) and 0xFF) + n
+                val b = (cur and 0xFF) + n
+                c.set(x, y, rgb(r, g, b))
+            }
+        }
+        c.rect(0, 0, 64, 2, 0x66FFFFFF)
+        c.rect(0, 14, 64, 2, 0x55000000)
+        return c
+    }
+
+    private fun drawMuzzleFlash(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val core = 0xFFFFF6C8.toInt()
+        val hot = 0xFFFFC24D.toInt()
+        val warm = 0xFFFF7A1A.toInt()
+        val smoke = 0x66B27A3A
+
+        c.circle(16f, 16f, 4.5f, 0x55FFC24D)
+        // Four long spikes
+        for (i in 0 until 8) {
+            val a = i * PI.toFloat() / 4f
+            val len = if (i % 2 == 0) 13f else 8.5f
+            val x1 = 16 + (cos(a) * len).toInt()
+            val y1 = 16 + (sin(a) * len).toInt()
+            c.line(16, 16, x1, y1, if (i % 2 == 0) 2 else 1, warm)
+        }
+        c.circle(16f, 16f, 6.2f, warm)
+        c.circle(16f, 16f, 4.2f, hot)
+        c.circle(16f, 16f, 2.4f, core)
+        c.circle(12.5f, 12.5f, 2f, smoke)
+        c.circle(19.5f, 20f, 1.6f, smoke)
+        return c
+    }
+
+    private fun drawTracerBullet(): PixelCanvas {
+        val c = PixelCanvas(16, 16)
+        for (i in 0 until 10) {
+            val a = (200 - i * 18).coerceIn(20, 255)
+            val w = (1 + i / 3)
+            c.rect(8 - w / 2, 14 - i, w, 1, rgb(255, 226 - i * 8, 150 - i * 10, a))
+        }
+        c.circle(8f, 4.5f, 2.2f, 0xFFFFFCE0.toInt())
+        c.circle(8f, 4.5f, 3.6f, 0x88FFD166.toInt())
+        return c
+    }
+
+    private fun drawBloodSplatter(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val dark = 0xFF5E1219.toInt()
+        val mid = 0xFF8C1D25.toInt()
+        val bright = 0xFFB02A31.toInt()
+        c.ellipse(16f, 17f, 8f, 6.5f, mid)
+        c.ellipse(15f, 16f, 5f, 4f, bright)
+        c.ellipse(19.5f, 19.5f, 3f, 2.4f, dark)
+        for (i in 0 until 14) {
+            val a = i * (2.0 * PI / 14.0)
+            val r = 7f + hash2(i, 1, 8) * 7f
+            val px = 16 + (cos(a) * r).toFloat()
+            val py = 17 + (sin(a) * r * 0.8f).toFloat()
+            val rad = 0.7f + hash2(i, 5, 9) * 1.9f
+            c.circle(px, py, rad, if (i % 3 == 0) dark else mid)
+        }
+        c.circle(6f, 8f, 1.4f, mid)
+        c.circle(26f, 25f, 1.2f, dark)
+        return c
+    }
+
+    private fun drawMedkitPickup(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        c.rect(4, 9, 24, 18, 0xFFE9EDF2.toInt())
+        c.rect(5, 10, 22, 16, 0xFFFBFCFE.toInt())
+        c.rect(4, 9, 24, 3, 0xFFC7CDD6.toInt())
+        c.rect(13, 5, 6, 4, 0xFFB9C0CA.toInt())
+        c.rect(14, 6, 4, 3, 0xFF7F8894.toInt())
+        // Red cross
+        c.rect(13, 13, 6, 12, 0xFFD62B32.toInt())
+        c.rect(10, 16, 12, 6, 0xFFD62B32.toInt())
+        c.rect(14, 14, 2, 10, 0xFFF2444A.toInt())
+        c.rect(11, 17, 10, 2, 0xFFF2444A.toInt())
+        c.outlineRect(4, 9, 24, 18, 0xFF5B6472.toInt())
+        c.addDarkOutline(0xFF1B2028.toInt())
+        return c
+    }
+
+    private fun drawAmmoCratePickup(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        val olive = 0xFF4C5732.toInt()
+        val oliveHi = 0xFF64714A.toInt()
+        val oliveDark = 0xFF333C21.toInt()
+        c.rect(4, 11, 24, 17, olive)
+        c.rect(5, 12, 22, 8, oliveHi)
+        c.rect(4, 24, 24, 4, oliveDark)
+        c.rect(6, 14, 20, 1, 0xFF8A9A69.toInt())
+        for (x in listOf(7, 12, 17, 22)) {
+            c.rect(x, 15, 3, 6, 0xFFC9A94A.toInt())
+            c.set(x + 1, 15, 0xFFF0DC96.toInt())
+        }
+        c.rect(8, 4, 16, 3, 0xFF3D4526.toInt())
+        c.rect(14, 2, 4, 3, 0xFF2A301A.toInt())
+        c.rect(10, 21, 12, 2, 0xFF232A15.toInt())
+        c.outlineRect(4, 11, 24, 17, 0xFF1E2412.toInt())
+        c.addDarkOutline(0xFF14180C.toInt())
+        return c
+    }
+
+    private fun drawFlashlightCone(): PixelCanvas {
+        val c = PixelCanvas(64, 64)
+        val apexY = 2f
+        for (y in 0 until 64) {
+            val t = y / 63f
+            val halfW = 4f + t * 26f
+            val fade = (1f - t).pow(1.3f)
+            for (x in 0 until 64) {
+                val dx = abs(x + 0.5f - 32f)
+                if (dx <= halfW) {
+                    val edge = 1f - (dx / halfW)
+                    val a = (255 * fade * edge).toInt().coerceIn(0, 255)
+                    if (a > 0) c.set(x, y, rgb(255, 246, 205, (a * 0.55f).toInt().coerceIn(0, 255)))
+                }
+            }
+            if (y < 8) {
+                c.circle(32f, apexY + 3f, 3.5f - y * 0.2f, rgb(255, 250, 226, 200 - y * 20))
+            }
+        }
+        return c
+    }
+
+    private fun drawCheckpointGate(): PixelCanvas {
+        val c = PixelCanvas(64, 40)
+        val post = 0xFF3B4350.toInt()
+        val postHi = 0xFF5D6878.toInt()
+        val neon = 0xFF35E7FF.toInt()
+        // Posts
+        c.rect(2, 4, 6, 36, post)
+        c.rect(3, 5, 2, 34, postHi)
+        c.rect(56, 4, 6, 36, post)
+        c.rect(57, 5, 2, 34, postHi)
+        // Banner beam
+        c.rect(2, 2, 60, 12, 0xFF232A34.toInt())
+        for (i in 0 until 15) {
+            val x = 4 + i * 4
+            c.rect(x, 3, 2, 10, if (i % 2 == 0) 0xFFF5F7FA.toInt() else 0xFF20242B.toInt())
+        }
+        c.rect(2, 13, 60, 2, neon)
+        c.rect(2, 2, 60, 1, 0x8835E7FF.toInt())
+        // Light bar
+        for (i in 0 until 3) {
+            c.circle(22f + i * 10f, 8f, 2.2f, 0xFFFF4A4A.toInt())
+            c.circle(22f + i * 10f, 8f, 1.1f, 0xFFFFE0A0.toInt())
+        }
+        // Base plates
+        c.rect(0, 37, 12, 3, 0xFF1A1F26.toInt())
+        c.rect(52, 37, 12, 3, 0xFF1A1F26.toInt())
+        c.addDarkOutline(0xFF0E1116.toInt())
+        return c
+    }
+
+    private fun drawBoostPad(): PixelCanvas {
+        val c = PixelCanvas(32, 32)
+        c.rect(1, 1, 30, 30, 0xDD1B2A38.toInt())
+        c.outlineRect(1, 1, 30, 30, 0xFF35E7FF.toInt())
+        for (i in 0 until 3) {
+            val y = 22 - i * 8
+            for (k in 0 until 7) {
+                c.line(6, y - k / 2, 16, y - 5 - k / 2, 1, if (i == 0) 0xFF9BF6FF.toInt() else 0xFF35E7FF.toInt())
+                c.line(26, y - k / 2, 16, y - 5 - k / 2, 1, if (i == 0) 0xFF9BF6FF.toInt() else 0xFF35E7FF.toInt())
+            }
+        }
+        c.ellipse(16f, 26f, 7f, 2.4f, 0x6635E7FF)
+        return c
+    }
+
+    private fun drawDeadzoneNightBg(): PixelCanvas {
+        val w = 512
+        val h = 256
+        val c = PixelCanvas(w, h)
+
+        // Sickly nocturnal sky gradient
+        for (y in 0 until h) {
+            val t = y.toFloat() / (h - 1)
+            c.rect(0, y, w, 1, lerpColor(0xFF0B1024.toInt(), 0xFF2E2739.toInt(), t.pow(0.8f)))
+        }
+
+        // Pale blood moon + halo
+        c.circle(404f, 52f, 34f, 0x22E8C9A0)
+        c.circle(404f, 52f, 24f, 0xFFE9D8B4.toInt())
+        c.circle(398f, 46f, 5f, 0xFFD9C6A0.toInt())
+        c.circle(412f, 60f, 3.5f, 0xFFD9C6A0.toInt())
+        c.circle(410f, 41f, 2.5f, 0xFFD9C6A0.toInt())
+
+        // Star field
+        for (i in 0 until 140) {
+            val sx = (hash2(i, 1, 301) * w).toInt().coerceIn(0, w - 1)
+            val sy = (hash2(i, 2, 302) * 130f).toInt().coerceIn(0, 129)
+            val b = (120 + hash2(i, 3, 303) * 135).toInt()
+            c.set(sx, sy, rgb(b, b, b - 10))
+        }
+
+        // Distant ruined skyline
+        var bx = 0
+        var i = 0
+        while (bx < w) {
+            val bw = 22 + (hash2(i, 7, 401) * 34f).toInt()
+            val bh = 40 + (hash2(i, 8, 402) * 92f).toInt()
+            val top = h - 58 - bh
+            c.rect(bx, top, bw, bh + 58, 0xFF12151F.toInt())
+            c.rect(bx, top, bw, 2, 0xFF2A3242.toInt())
+            // Lit windows
+            for (wy in top + 6 until h - 60 step 8) {
+                for (wx in bx + 4 until bx + bw - 3 step 7) {
+                    if (hash2(wx, wy, 500) > 0.72f) {
+                        val glow = if (hash2(wx, wy, 501) > 0.5f) 0xFFE0A64C.toInt() else 0xFF6FC4D8.toInt()
+                        c.rect(wx, wy, 3, 3, rgb((glow ushr 16) and 0xFF, (glow ushr 8) and 0xFF, glow and 0xFF, 150))
+                    }
+                }
+            }
+            bx += bw + 4
+            i++
+        }
+
+        // Smoke/haze layer
+        for (k in 0 until 5) {
+            val hx = (60 + k * 110).toFloat()
+            c.ellipse(hx, 150f + k * 4f, 90f, 26f, 0x223A4250)
+        }
+
+        // Burning embers on the horizon
+        for (k in 0 until 9) {
+            val ex = (20 + hash2(k, 4, 611) * (w - 40)).toInt()
+            val ey = h - 62 - (hash2(k, 5, 612) * 16f).toInt()
+            c.circle(ex.toFloat(), ey.toFloat(), 6f + hash2(k, 6, 613) * 8f, 0x33FF8A3D)
+            c.circle(ex.toFloat(), ey.toFloat(), 2.5f, 0xAAFFB25C.toInt())
+        }
+
+        // Foreground street / rubble silhouette
+        c.rect(0, h - 52, w, 52, 0xFF0A0C11.toInt())
+        for (k in 0 until 26) {
+            val rx = (hash2(k, 9, 701) * w).toInt()
+            val rw = 12 + (hash2(k, 10, 702) * 30f).toInt()
+            val rh = 4 + (hash2(k, 11, 703) * 16f).toInt()
+            c.ellipse(rx.toFloat(), (h - 44).toFloat(), rw.toFloat(), rh.toFloat(), 0xFF141821.toInt())
+        }
+        return c
+    }
+
+    // =========================================================================
+    // v3.0 PBR Material Textures
+    // =========================================================================
+
+    private fun drawAsphalt3D(): PixelCanvas {
+        val c = PixelCanvas(128, 128)
+        for (y in 0 until 128) {
+            for (x in 0 until 128) {
+                val grain = (hash2(x, y, 2211) - 0.5f) * 20f
+                val clump = (hash2(x / 3, y / 3, 2212) - 0.5f) * 20f
+                val v = (58 + grain + clump).toInt().coerceIn(26, 92)
+                c.set(x, y, rgb(v, v + 1, v + 5))
+            }
+        }
+        // Aggregate speckles
+        for (i in 0 until 900) {
+            val sx = (hash2(i, 11, 2213) * 128).toInt().coerceIn(0, 127)
+            val sy = (hash2(i, 12, 2214) * 128).toInt().coerceIn(0, 127)
+            val lite = hash2(i, 13, 2215) > 0.5f
+            c.set(sx, sy, if (lite) 0xFF6E727A.toInt() else 0xFF2A2C31.toInt())
+        }
+        return c
+    }
+
+    private fun drawRacingStripe3D(): PixelCanvas {
+        val c = PixelCanvas(128, 128)
+        // Pearl paint base with vertical falloff
+        for (y in 0 until 128) {
+            val t = y / 127f
+            c.rect(0, y, 128, 1, lerpColor(0xFFF2F5FA.toInt(), 0xFFC9D2DE.toInt(), t))
+        }
+        // Twin stripes
+        c.rect(38, 0, 16, 128, 0xFFD8342F.toInt())
+        c.rect(74, 0, 16, 128, 0xFFD8342F.toInt())
+        c.rect(38, 0, 3, 128, 0xFFF2665C.toInt())
+        c.rect(74, 0, 3, 128, 0xFFF2665C.toInt())
+        c.rect(51, 0, 2, 128, 0x33000000)
+        // Clear-coat highlight band
+        for (y in 0 until 128) {
+            val t = y / 127f
+            val a = (90 * (1f - t).pow(2f)).toInt()
+            c.rect(0, y, 128, 1, rgb(255, 255, 255, a))
+        }
+        return c
+    }
+
+    private fun drawCarbonFiber3D(): PixelCanvas {
+        val c = PixelCanvas(64, 64)
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                val cx = x / 8
+                val cy = y / 8
+                val inX = x % 8
+                val inY = y % 8
+                val weave = if ((cx + cy) % 2 == 0) {
+                    // horizontal fibre
+                    val sheen = (abs(inY - 3.5f) / 3.5f) * 46f
+                    (30 + 46 - sheen).toInt()
+                } else {
+                    val sheen = (abs(inX - 3.5f) / 3.5f) * 46f
+                    (26 + 40 - sheen).toInt()
+                }
+                val v = weave.coerceIn(12, 82)
+                c.set(x, y, rgb(v, v + 2, v + 5))
+            }
+        }
+        // Glossy diagonal clear-coat sweep
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                val band = (x + y) % 64
+                if (band in 16..25) {
+                    val cur = c.pixels[y * 64 + x]
+                    val boost = (38 * (1f - abs(band - 20.5f) / 4.5f)).toInt().coerceAtLeast(0)
+                    c.set(x, y, rgb(((cur ushr 16) and 0xFF) + boost, ((cur ushr 8) and 0xFF) + boost, (cur and 0xFF) + boost))
+                }
+            }
+        }
+        return c
+    }
+
+    private fun drawNeonGlow3D(): PixelCanvas {
+        val c = PixelCanvas(64, 64)
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                val d = sqrt(((x - 32f) * (x - 32f) + (y - 32f) * (y - 32f)).toDouble()).toFloat()
+                val t = (1f - (d / 32f)).coerceIn(0f, 1f)
+                val col = lerpColor(0xFF12E0F0.toInt(), 0xFFFF2EC4.toInt(), y / 63f)
+                val a = (t.pow(1.5f) * 255).toInt().coerceIn(0, 255)
+                c.set(x, y, rgb((col ushr 16) and 0xFF, (col ushr 8) and 0xFF, col and 0xFF, a))
+            }
+        }
+        // Scanline emission bars
+        for (y in 0 until 64 step 8) {
+            c.rect(0, y, 64, 2, 0x55FFFFFF)
+        }
+        return c
+    }
+
+    // =========================================================================
     // Wavefront OBJ 3D Mesh Generators
     // =========================================================================
+
+    /**
+     * Serializes an editable [ProceduralMesh3D] template straight into a Wavefront .obj file,
+     * so every built-in 3D model can be re-opened and re-sculpted in the on-device Model Editor.
+     */
+    private fun buildModelObj(template: ModelTemplate3D): ByteArray =
+        ProceduralMesh3D.createTemplate(template).toObj().toByteArray(StandardCharsets.UTF_8)
 
     private fun buildCubeObj(w: Float, h: Float, d: Float): String {
         val hw = w * 0.5f; val hh = h * 0.5f; val hd = d * 0.5f
@@ -1457,6 +2209,153 @@ object BuiltInAssetPackGenerator {
             val env = (1.0 - t).pow(1.8)
             out[i] = (lp * env * 28000.0).toInt().coerceIn(-32767, 32767).toShort()
         }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /**
+     * Sharp assault-rifle shot: 1 ms transient crack, band-passed noise body,
+     * low-frequency chest thump and a short room tail.
+     */
+    private fun synthGunshotWav(): ByteArray {
+        val sr = 22050; val n = (sr * 0.30).toInt()
+        val out = ShortArray(n)
+        var lp = 0.0
+        var hpPrev = 0.0
+        var tail = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            val noise = (hash2(i, 17, 401) * 2f - 1f).toDouble()
+            // One-pole low-pass then difference = crude band-pass centered on the crack
+            lp = lp * 0.55 + noise * 0.45
+            val bp = lp - hpPrev
+            hpPrev = lp
+            val crack = if (i < 90) (1.0 - i / 90.0) * bp * 2.4 else 0.0
+            val body = bp * (1.0 - t).pow(3.4) * 1.15
+            val thump = sin(2.0 * PI * (150.0 - 105.0 * t) * i / sr) * (1.0 - t).pow(5.0) * 0.85
+            tail = tail * 0.86 + noise * 0.14
+            val room = tail * (1.0 - t).pow(2.0) * 0.22
+            val s = (crack + body + thump + room) * 30000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /** Wet, meaty impact for zombie hits: squelch sweep + filtered noise burst. */
+    private fun synthZombieHitWav(): ByteArray {
+        val sr = 22050; val n = (sr * 0.24).toInt()
+        val out = ShortArray(n)
+        var lp = 0.0
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            val freq = 320.0 * (1.0 - t * 0.62)
+            phase += 2.0 * PI * freq / sr
+            val squelch = sin(phase) * 0.55 + sin(phase * 2.02) * 0.25
+            val noise = (hash2(i, 23, 733) * 2f - 1f).toDouble()
+            lp = lp * 0.72 + noise * 0.28
+            val env = (1.0 - t).pow(2.6)
+            val s = (squelch + lp * 0.8) * env * 24000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /** Low, raspy zombie groan with vibrato and a second detuned formant. */
+    private fun synthZombieGroanWav(): ByteArray {
+        val sr = 22050; val n = (sr * 1.15).toInt()
+        val out = ShortArray(n)
+        var p1 = 0.0
+        var p2 = 0.0
+        var p3 = 0.0
+        var lp = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            val vib = sin(2.0 * PI * 5.2 * i / sr) * 7.0 + sin(2.0 * PI * 1.7 * i / sr) * 4.0
+            val base = 92.0 + vib - t * 22.0
+            p1 += 2.0 * PI * base / sr
+            p2 += 2.0 * PI * (base * 1.51) / sr
+            p3 += 2.0 * PI * (base * 2.37) / sr
+            val voice = sin(p1) * 0.6 + sin(p2) * 0.26 + sin(p3) * 0.14
+            val breath = (hash2(i, 29, 811) * 2f - 1f).toDouble()
+            lp = lp * 0.90 + breath * 0.10
+            // Slow swell that opens then closes like an exhaled growl
+            val swell = sin(PI * t).pow(0.7)
+            val s = (voice * 0.85 + lp * 0.5) * swell * 21000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /** Fast two-tone pickup blip (used by ammo/medkit/boost pickups). */
+    private fun synthPickupWav(): ByteArray {
+        val sr = 22050; val n = (sr * 0.20).toInt()
+        val out = ShortArray(n)
+        var phase = 0.0
+        val split = 0.42
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            val freq = if (t < split) 1046.5 else 1567.98
+            phase += 2.0 * PI * freq / sr
+            val local = if (t < split) t / split else (t - split) / (1.0 - split)
+            val env = (1.0 - local).pow(1.5) * (if (t < split) 0.85 else 1.0)
+            val s = (sin(phase) * 0.75 + sin(phase * 2.0) * 0.25) * env * 20000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /** Nitrous boost: rising filtered-noise whoosh layered under a rising sine sweep. */
+    private fun synthBoostNitroWav(): ByteArray {
+        val sr = 22050; val n = (sr * 0.85).toInt()
+        val out = ShortArray(n)
+        var lp = 0.0
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            val cutoff = 0.08 + t * 0.55
+            val noise = (hash2(i, 31, 907) * 2f - 1f).toDouble()
+            lp = lp * (1.0 - cutoff) + noise * cutoff
+            val freq = 180.0 + 720.0 * t.pow(1.6)
+            phase += 2.0 * PI * freq / sr
+            val attack = min(1.0, t / 0.06)
+            val env = attack * (1.0 - t).pow(0.75)
+            val s = (lp * 1.15 + sin(phase) * 0.35) * env * 25000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        return encodePcm16Wav(out, sr)
+    }
+
+    /**
+     * Seamless 0.5 s engine loop. All partials and the LFO are integer multiples of
+     * 2 Hz (the loop's fundamental period), so the WAV repeats with no click or drift.
+     */
+    private fun synthCarEngineWav(): ByteArray {
+        val sr = 22050; val n = sr / 2 // 0.5 s
+        val out = ShortArray(n)
+        val f0 = 82.0 // 41 cycles per loop
+        var p1 = 0.0
+        var p2 = 0.0
+        var p3 = 0.0
+        var p4 = 0.0
+        var rasp = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / n
+            // 4 Hz amplitude throb = 2 whole cycles per loop
+            val throb = 0.78 + 0.22 * sin(2.0 * PI * 4.0 * t)
+            p1 += 2.0 * PI * f0 / sr
+            p2 += 2.0 * PI * (f0 * 2.0) / sr
+            p3 += 2.0 * PI * (f0 * 3.0) / sr
+            p4 += 2.0 * PI * (f0 * 5.0) / sr
+            val tone = sin(p1) * 0.50 + sin(p2) * 0.26 + sin(p3) * 0.15 + sin(p4) * 0.09
+            // Combustion rasp locked to the crank angle
+            val angle = t * 41.0
+            val pulse = if (angle - floor(angle) < 0.16) 1.0 else 0.0
+            rasp = rasp * 0.72 + (hash2(i % 997, 3, 1201) * 2f - 1f).toDouble() * 0.28
+            val s = (tone * 0.88 + pulse * 0.12 + rasp * 0.16) * throb * 15000.0
+            out[i] = s.toInt().coerceIn(-32767, 32767).toShort()
+        }
+        // Force the last sample to meet the first for a glitch-free loop point
+        out[n - 1] = out[0]
         return encodePcm16Wav(out, sr)
     }
 }

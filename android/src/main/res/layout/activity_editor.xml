@@ -327,6 +327,93 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
+            <!-- v3.0 3D viewport sub-bar: gizmo space, shading mode, camera preset, maximize -->
+            <LinearLayout
+                android:id="@+id/viewportSubBar"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:background="@color/sura_bg_panel"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
+
+                <TextView
+                    android:id="@+id/btnGizmoSpace"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="World"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnShadingMode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Shaded"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnCamPreset"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Free"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/btnModelEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Model"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnSpriteSheetEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Sheet"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnMaximizeViewport"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Maximize"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
             <!-- CENTER LIVE VIEWPORT -->
             <FrameLayout
                 android:id="@+id/viewportFrame"
@@ -537,6 +624,7 @@
 
                 <TextView android:id="@+id/tabInspector" style="@style/SuraTabButton" android:text="@string/tab_inspector" />
                 <TextView android:id="@+id/tabProjectSettings" style="@style/SuraTabButton" android:text="@string/tab_project_settings" />
+                <TextView android:id="@+id/tabLighting" style="@style/SuraTabButton" android:text="@string/tab_lighting" />
                 <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
                 <TextView
                     android:id="@+id/btnAddComponent"

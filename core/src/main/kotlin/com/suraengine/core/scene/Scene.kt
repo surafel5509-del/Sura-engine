@@ -1,5 +1,6 @@
 package com.suraengine.core.scene
 
+import com.suraengine.core.components.SkyPreset
 import com.suraengine.core.components.SuraComponent
 import com.suraengine.core.components.TransformComponent
 import com.suraengine.core.engine.DimensionMode
@@ -30,11 +31,79 @@ class Scene(
     var schemaVersion: Int = CURRENT_SCHEMA_VERSION,
     var dimensionMode: DimensionMode = DimensionMode.MODE_2D,
     var gravity2D: Vec2 = Vec2(0f, -9.81f),
-    var ambientLight: ColorRgba = ColorRgba(0.35f, 0.37f, 0.42f, 1f),
+    var gravity3D: Vec3 = Vec3(0f, -18.0f, 0f),
+    var ambientLight: ColorRgba = ColorRgba(0.38f, 0.42f, 0.48f, 1f),
     var clearColor: ColorRgba = ColorRgba.CHARCOAL_BG,
+    var skyPreset: SkyPreset = SkyPreset.SUNNY_DAY,
+    var skyTopColor: ColorRgba = ColorRgba.fromHex("#1F5FD1"),
+    var skyHorizonColor: ColorRgba = ColorRgba.fromHex("#9BD0FF"),
+    var skyGroundColor: ColorRgba = ColorRgba.fromHex("#2C3440"),
+    var sunAzimuthDeg: Float = 38f,
+    var sunElevationDeg: Float = 42f,
+    var shadowsEnabled: Boolean = true,
+    var fogEnabled: Boolean = false,
+    var fogColor: ColorRgba = ColorRgba.fromHex("#9BD0FF"),
+    var fogDensity: Float = 0.014f,
+    var fogStart: Float = 28f,
+    var fogEnd: Float = 165f,
     var transitionType: SceneTransitionType = SceneTransitionType.FADE_BLACK,
     var transitionDuration: Float = 0.35f,
 ) {
+    fun applySkyPreset(preset: SkyPreset) {
+        skyPreset = preset
+        when (preset) {
+            SkyPreset.SUNNY_DAY -> {
+                skyTopColor = ColorRgba.fromHex("#1B5CD4")
+                skyHorizonColor = ColorRgba.fromHex("#A5D8FF")
+                skyGroundColor = ColorRgba.fromHex("#3A493D")
+                ambientLight = ColorRgba(0.45f, 0.48f, 0.54f, 1f)
+                clearColor = ColorRgba.fromHex("#6DB3F8")
+                fogColor = ColorRgba.fromHex("#A8D5FA")
+                sunAzimuthDeg = 42f
+                sunElevationDeg = 48f
+            }
+            SkyPreset.GOLDEN_SUNSET -> {
+                skyTopColor = ColorRgba.fromHex("#1C2E63")
+                skyHorizonColor = ColorRgba.fromHex("#FF8F4C")
+                skyGroundColor = ColorRgba.fromHex("#2E2630")
+                ambientLight = ColorRgba(0.48f, 0.36f, 0.34f, 1f)
+                clearColor = ColorRgba.fromHex("#E07C4A")
+                fogColor = ColorRgba.fromHex("#E89260")
+                sunAzimuthDeg = 28f
+                sunElevationDeg = 16f
+            }
+            SkyPreset.NIGHT_STARFIELD -> {
+                skyTopColor = ColorRgba.fromHex("#070B18")
+                skyHorizonColor = ColorRgba.fromHex("#15223B")
+                skyGroundColor = ColorRgba.fromHex("#0A0D14")
+                ambientLight = ColorRgba(0.16f, 0.20f, 0.30f, 1f)
+                clearColor = ColorRgba.fromHex("#0A101E")
+                fogColor = ColorRgba.fromHex("#111B30")
+                sunAzimuthDeg = 140f
+                sunElevationDeg = 32f
+            }
+            SkyPreset.OVERCAST_STUDIO -> {
+                skyTopColor = ColorRgba.fromHex("#465060")
+                skyHorizonColor = ColorRgba.fromHex("#8894A4")
+                skyGroundColor = ColorRgba.fromHex("#282D36")
+                ambientLight = ColorRgba(0.50f, 0.52f, 0.56f, 1f)
+                clearColor = ColorRgba.fromHex("#636E7E")
+                fogColor = ColorRgba.fromHex("#8590A0")
+                sunAzimuthDeg = 55f
+                sunElevationDeg = 60f
+            }
+            SkyPreset.CYBERPUNK_NEON -> {
+                skyTopColor = ColorRgba.fromHex("#12062B")
+                skyHorizonColor = ColorRgba.fromHex("#7A1D7E")
+                skyGroundColor = ColorRgba.fromHex("#090A18")
+                ambientLight = ColorRgba(0.26f, 0.20f, 0.38f, 1f)
+                clearColor = ColorRgba.fromHex("#1B0B36")
+                fogColor = ColorRgba.fromHex("#421459")
+                sunAzimuthDeg = 15f
+                sunElevationDeg = 22f
+            }
+        }
+    }
     val rootIds: MutableList<String> = mutableListOf()
     val objects: LinkedHashMap<String, GameObject> = LinkedHashMap()
 
@@ -291,8 +360,21 @@ class Scene(
             schemaVersion = schemaVersion,
             dimensionMode = dimensionMode,
             gravity2D = gravity2D.copyOf(),
+            gravity3D = gravity3D.copyOf(),
             ambientLight = ambientLight.copyOf(),
             clearColor = clearColor.copyOf(),
+            skyPreset = skyPreset,
+            skyTopColor = skyTopColor.copyOf(),
+            skyHorizonColor = skyHorizonColor.copyOf(),
+            skyGroundColor = skyGroundColor.copyOf(),
+            sunAzimuthDeg = sunAzimuthDeg,
+            sunElevationDeg = sunElevationDeg,
+            shadowsEnabled = shadowsEnabled,
+            fogEnabled = fogEnabled,
+            fogColor = fogColor.copyOf(),
+            fogDensity = fogDensity,
+            fogStart = fogStart,
+            fogEnd = fogEnd,
             transitionType = transitionType,
             transitionDuration = transitionDuration,
         )

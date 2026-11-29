@@ -85,10 +85,39 @@ class GdxAssetCache : Disposable {
     fun resolveFileHandle(relativePath: String): FileHandle? {
         if (relativePath.isBlank()) return null
         val root = projectRoot ?: return null
-        val file = root.resolve(relativePath.replace('\\', '/').trimStart('/')).normalize()
-        if (!file.startsWith(root.normalize())) return null
-        val handle = Gdx.files.absolute(file.toAbsolutePath().toString())
+        val safeRoot = root.normalize()
+        val cleaned = relativePath.replace('\\', '/').trimStart('/')
+        val direct = safeRoot.resolve(cleaned).normalize()
+        if (direct.startsWith(safeRoot)) {
+            val directHandle = Gdx.files.absolute(direct.toAbsolutePath().toString())
+            if (directHandle.exists()) return directHandle
+        }
+        // Android's filesystem is case-sensitive, but authored script/scene paths often
+        // differ in case ("assets/audio/footstep.wav" vs "Assets/Audio/Footstep.wav").
+        // Walk the tree segment by segment, preferring an exact match then a case-insensitive one.
+        val resolved = resolveCaseInsensitive(safeRoot, cleaned) ?: return null
+        val handle = Gdx.files.absolute(resolved.toAbsolutePath().toString())
         return if (handle.exists()) handle else null
+    }
+
+    private fun resolveCaseInsensitive(root: Path, relativePath: String): Path? {
+        var current = root
+        val segments = relativePath.split('/').filter { it.isNotEmpty() && it != "." }
+        if (segments.isEmpty()) return null
+        for (segment in segments) {
+            if (segment == "..") return null
+            val exact = current.resolve(segment)
+            current = when {
+                exact.toFile().exists() -> exact
+                else -> {
+                    val children = current.toFile().listFiles() ?: return null
+                    val match = children.firstOrNull { it.name.equals(segment, ignoreCase = true) } ?: return null
+                    match.toPath()
+                }
+            }
+        }
+        val normalized = current.normalize()
+        return if (normalized.startsWith(root)) normalized else null
     }
 
     fun getTexture(
@@ -145,6 +174,16 @@ class GdxAssetCache : Disposable {
         textures.remove(relativePath)?.texture?.dispose()
     }
 
+    /** Drops a cached .obj/.g3dj/.g3db so edits from the 3D Model Editor hot-reload instantly. */
+    fun invalidateModel(relativePath: String) {
+        if (relativePath.isBlank()) {
+            models.values.forEach { runCatching { it.dispose() } }
+            models.clear()
+            return
+        }
+        models.remove(relativePath)?.let { runCatching { it.dispose() } }
+    }
+
     fun getAtlas(relativePath: String): TextureAtlas? {
         if (relativePath.isBlank()) return null
         atlases[relativePath]?.let { return it }
@@ -164,6 +203,9 @@ class GdxAssetCache : Disposable {
             PrimitiveMeshType.CYLINDER -> modelBuilder.createCylinder(1f, 1f, 1f, 20, mat, attrs)
             PrimitiveMeshType.CONE -> modelBuilder.createCone(1f, 1f, 1f, 20, mat, attrs)
             PrimitiveMeshType.PLANE -> modelBuilder.createBox(1f, 0.05f, 1f, mat, attrs)
+            PrimitiveMeshType.CAPSULE -> modelBuilder.createCapsule(1f, 1f, 20, mat, attrs)
+            PrimitiveMeshType.TORUS -> modelBuilder.createTorus(1f, 0.32f, 20, 16, mat, attrs)
+            PrimitiveMeshType.PYRAMID -> modelBuilder.createCone(1f, 1f, 1f, 4, mat, attrs)
         }
         primitiveModels[type] = model
         return model

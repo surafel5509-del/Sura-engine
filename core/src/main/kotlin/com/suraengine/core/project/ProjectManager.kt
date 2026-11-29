@@ -32,6 +32,16 @@ enum class ProjectTemplate(val displayName: String, val defaultMode: DimensionMo
     PLATFORMER_2D("2D Platformer Starter", DimensionMode.MODE_2D, "Box2D player, ground platforms, jump script, and particle emitter."),
     TOP_DOWN_2D("2D Top-Down Starter", DimensionMode.MODE_2D, "Zero-gravity 2D scene with tilemap, top-down controller, and radial light."),
     BASIC_3D("Basic 3D Starter", DimensionMode.MODE_3D, "Perspective camera, directional light, 3D floor, rotating cube, and 3D bounds."),
+    ZOMBIE_SHOOTER_2D(
+        "DeadZone 2D — Zombie Shooter",
+        DimensionMode.MODE_2D,
+        "Flagship 2D shooter: tactical survivor with tracer fire, 3 infected AI types, medkit/ammo loot, dark radial lighting & night skyline.",
+    ),
+    CAR_RACING_3D(
+        "Apex Drift 3D — Car Racing",
+        DimensionMode.MODE_3D,
+        "Flagship 3D racer: rigidbody GT coupe, chase camera, nitro boost pads, stunt ramp, neon city, spatial engine audio & HUD.",
+    ),
 }
 
 data class ProjectConfig(
@@ -41,7 +51,7 @@ data class ProjectConfig(
     var versionName: String = "1.0.0",
     var versionCode: Int = 1,
     var schemaVersion: Int = CURRENT_SCHEMA_VERSION,
-    var engineVersion: String = "2.0.0",
+    var engineVersion: String = "3.0.0",
     var defaultDimensionMode: DimensionMode = DimensionMode.MODE_2D,
     var startupScenePath: String = "Scenes/MainScene.surascene.json",
     var orientation: String = "landscape",
@@ -61,6 +71,27 @@ data class RecentProjectEntry(
     val path: String,
     val lastOpenedMillis: Long,
     val dimensionMode: DimensionMode,
+)
+
+/** Placement helper for the DeadZone 2D barricade ring. */
+private data class BarricadeSpec(
+    val name: String,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+)
+
+/** Infected archetype used by the DeadZone 2D flagship template. */
+private data class InfectedSpec(
+    val name: String,
+    val texture: String,
+    val size: Float,
+    val chaseSpeed: Float,
+    val x: Float,
+    val y: Float,
+    val className: String,
+    val tint: String,
 )
 
 data class SuraProject(
@@ -791,7 +822,529 @@ class ProjectManager(private val workspaceRoot: Path) {
                     ),
                 )
             }
+            ProjectTemplate.ZOMBIE_SHOOTER_2D -> {
+                // ---- Night ambience & environment -------------------------------
+                scene.gravity2D = Vec2(0f, 0f) // top-down: no falling
+                scene.clearColor = ColorRgba.fromHex("#07090F")
+                scene.ambientLight = ColorRgba(0.34f, 0.36f, 0.42f, 1f)
+
+                scene.createObject(
+                    name = "MainCamera2D",
+                    position = Vec3(0f, 0f, 10f),
+                    components = listOf(
+                        CameraComponent(
+                            projection = CameraProjection.ORTHOGRAPHIC,
+                            orthographicSize = 7.4f,
+                            clearColor = ColorRgba.fromHex("#07090F"),
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "NightSkyline",
+                    position = Vec3(0f, 0f, 6f),
+                    components = listOf(
+                        ParallaxComponent(
+                            textureAssetPath = "Assets/Textures/Environment/bg_deadzone_night.png",
+                            scrollFactorX = 0.08f,
+                            scrollFactorY = 0.04f,
+                            sortingOrder = -50,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "CrackedFloor",
+                    position = Vec3(0f, 0f, 2f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Terrain/deadzone_asphalt.png",
+                            width = 30f,
+                            height = 18f,
+                            tilingX = 15f,
+                            tilingY = 9f,
+                            wrapMode = TextureWrapMode.REPEAT,
+                            sortingOrder = -30,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                    ),
+                )
+                val wallY = 7.4f
+                val barricades = listOf(
+                    BarricadeSpec("Barricade_N", 0f, wallY, 26f, 0.8f),
+                    BarricadeSpec("Barricade_S", 0f, -wallY, 26f, 0.8f),
+                    BarricadeSpec("Barricade_W", -13.4f, 0f, 0.8f, 15.6f),
+                    BarricadeSpec("Barricade_E", 13.4f, 0f, 0.8f, 15.6f),
+                )
+                for (wall in barricades) {
+                    scene.createObject(
+                        name = wall.name,
+                        position = Vec3(wall.x, wall.y, 1f),
+                        components = listOf(
+                            SpriteRendererComponent(
+                                textureAssetPath = "Assets/Textures/Terrain/deadzone_wall.png",
+                                width = wall.width,
+                                height = wall.height,
+                                tilingX = if (wall.width > wall.height) 6f else 1f,
+                                tilingY = if (wall.height > wall.width) 9f else 1f,
+                                wrapMode = TextureWrapMode.REPEAT,
+                                sortingOrder = -20,
+                                filterMode = TextureFilterMode.NEAREST,
+                            ),
+                            Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(wall.width, wall.height), isSensor = false),
+                        ),
+                    )
+                }
+
+                // ---- Player ----------------------------------------------------
+                val survivorScript = "Scripts/ZombieSurvivorController.java"
+                atomicWrite(project.resolve(survivorScript), ScriptTemplates.zombieSurvivorController("ZombieSurvivorController"))
+                scene.createObject(
+                    name = "Survivor",
+                    position = Vec3(0f, 0f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Characters/survivor_topdown.png",
+                            width = 0.95f,
+                            height = 0.95f,
+                            sortingOrder = 20,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Rigidbody2DComponent(bodyType = PhysicsBodyType.KINEMATIC, gravityScale = 0f, fixedRotation = true),
+                        Collider2DComponent(shape = ColliderShape2D.CIRCLE, radius = 0.36f),
+                        LightComponent(
+                            lightType = LightType.LIGHT_2D_RADIAL,
+                            color = ColorRgba.fromHex("#FFEFC4"),
+                            intensity = 1.15f,
+                            range = 6.2f,
+                        ),
+                        ScriptComponent(scriptAssetPath = survivorScript, className = "ZombieSurvivorController"),
+                    ),
+                )
+                scene.createObject(
+                    name = "PlayerFlashlight",
+                    position = Vec3(0f, 0f, -1f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/VFX/survivor_flashlight.png",
+                            width = 5.5f,
+                            height = 5.5f,
+                            sortingOrder = 12,
+                            color = ColorRgba(1f, 0.96f, 0.82f, 0.42f),
+                            filterMode = TextureFilterMode.LINEAR,
+                        ),
+                    ),
+                )
+                val muzzle = scene.createObject(
+                    name = "MuzzleFlash",
+                    position = Vec3(0f, 0.9f, -2f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/VFX/muzzle_flash.png",
+                            width = 0.75f,
+                            height = 0.75f,
+                            sortingOrder = 26,
+                            color = ColorRgba.fromHex("#FFD98A"),
+                            filterMode = TextureFilterMode.LINEAR,
+                        ),
+                    ),
+                )
+                muzzle.active = false
+                val tracer = scene.createObject(
+                    name = "TracerBullet",
+                    position = Vec3(0f, 0f, -2f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/VFX/tracer_bullet.png",
+                            width = 0.5f,
+                            height = 0.5f,
+                            sortingOrder = 24,
+                            filterMode = TextureFilterMode.LINEAR,
+                        ),
+                    ),
+                )
+                tracer.active = false
+
+                // ---- Infected --------------------------------------------------
+                val enemies = listOf(
+                    InfectedSpec("Zombie_Walker_1", "zombie_walker", 1.0f, 2.15f, -6.5f, 3.2f, "ZombieWalkerAI", "#FFFFFF"),
+                    InfectedSpec("Zombie_Runner_2", "zombie_runner", 0.95f, 3.6f, 6.8f, -3.0f, "ZombieRunnerAI", "#FFD2D2"),
+                    InfectedSpec("Zombie_Brute_3", "zombie_brute", 1.55f, 1.35f, -7.2f, -4.4f, "ZombieBruteAI", "#EAF0DA"),
+                )
+                for (enemy in enemies) {
+                    val path = "Scripts/${enemy.className}.java"
+                    val template = ScriptTemplates.zombieEnemyAI(enemy.className)
+                        .replace("chaseSpeed = 2.15f", "chaseSpeed = ${enemy.chaseSpeed}f")
+                    atomicWrite(project.resolve(path), template)
+                    scene.createObject(
+                        name = enemy.name,
+                        position = Vec3(enemy.x, enemy.y, 0f),
+                        components = listOf(
+                            SpriteRendererComponent(
+                                textureAssetPath = "Assets/Textures/Characters/${enemy.texture}.png",
+                                width = enemy.size,
+                                height = enemy.size,
+                                sortingOrder = 18,
+                                color = ColorRgba.fromHex(enemy.tint),
+                                filterMode = TextureFilterMode.NEAREST,
+                            ),
+                            Rigidbody2DComponent(bodyType = PhysicsBodyType.KINEMATIC, gravityScale = 0f, fixedRotation = true),
+                            Collider2DComponent(
+                                shape = ColliderShape2D.CIRCLE,
+                                radius = enemy.size * 0.34f,
+                                isSensor = true,
+                            ),
+                            ScriptComponent(scriptAssetPath = path, className = enemy.className),
+                        ),
+                    )
+                }
+
+                // ---- Loot pickups ---------------------------------------------
+                scene.createObject(
+                    name = "Medkit_Pickup",
+                    position = Vec3(5.2f, 4.6f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Props/medkit_pickup.png",
+                            width = 0.8f,
+                            height = 0.8f,
+                            sortingOrder = 16,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(0.7f, 0.7f), isSensor = true),
+                    ),
+                )
+                scene.createObject(
+                    name = "AmmoCrate_Pickup",
+                    position = Vec3(-5.4f, 4.9f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Props/ammo_crate_pickup.png",
+                            width = 0.9f,
+                            height = 0.75f,
+                            sortingOrder = 16,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(0.8f, 0.65f), isSensor = true),
+                    ),
+                )
+
+                // Blood decal + ambient dust so the scene reads as a battlefield
+                scene.createObject(
+                    name = "BloodDecal",
+                    position = Vec3(2.2f, -2.4f, 2f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/VFX/blood_splatter.png",
+                            width = 1.6f,
+                            height = 1.6f,
+                            sortingOrder = -25,
+                            color = ColorRgba(1f, 1f, 1f, 0.75f),
+                            filterMode = TextureFilterMode.LINEAR,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "EmberDust",
+                    position = Vec3(0f, 2f, 1.5f),
+                    components = listOf(
+                        ParticleEmitterComponent(
+                            maxParticles = 90,
+                            emissionRate = 22f,
+                            lifetime = 3.4f,
+                            startSize = 0.18f,
+                            endSize = 0.02f,
+                            startColor = ColorRgba.fromHex("#FFB35C", 0.7f),
+                            endColor = ColorRgba.fromHex("#7A2B12", 0f),
+                            velocityMin = Vec2(-0.35f, 0.25f),
+                            velocityMax = Vec2(0.35f, 1.1f),
+                            gravity = Vec2(0f, 0.15f),
+                            textureAssetPath = "Assets/Textures/VFX/particle_glow.png",
+                        ),
+                    ),
+                )
+            }
+            ProjectTemplate.CAR_RACING_3D -> {
+                // ---- Environment: golden-hour coastal circuit -------------------
+                scene.applySkyPreset(SkyPreset.GOLDEN_SUNSET)
+                scene.fogEnabled = true
+                scene.fogColor = ColorRgba.fromHex("#E89260")
+                scene.fogDensity = 0.010f
+                scene.fogStart = 55f
+                scene.fogEnd = 210f
+                scene.shadowsEnabled = true
+                scene.gravity3D = Vec3(0f, -22f, 0f)
+
+                scene.createObject(
+                    name = "MainCamera3D",
+                    position = Vec3(0f, 5.4f, 14f),
+                    components = listOf(
+                        CameraComponent(
+                            projection = CameraProjection.PERSPECTIVE,
+                            fieldOfView = 62f,
+                            nearClip = 0.1f,
+                            farClip = 400f,
+                            clearColor = ColorRgba.fromHex("#E07C4A"),
+                        ),
+                        AudioListenerComponent(masterVolume = 1f, vehicleVolume = 0.95f),
+                    ),
+                )
+                scene.createObject(
+                    name = "Sun Light",
+                    position = Vec3(-18f, 26f, -12f),
+                    components = listOf(
+                        LightComponent(
+                            lightType = LightType.DIRECTIONAL,
+                            color = ColorRgba.fromHex("#FFD5A0"),
+                            intensity = 1.35f,
+                            direction = Vec3(0.55f, -1f, 0.42f),
+                            castShadows = true,
+                        ),
+                    ),
+                )
+
+                // ---- Asphalt circuit -------------------------------------------
+                scene.createObject(
+                    name = "Track_Asphalt",
+                    position = Vec3(0f, 0f, -30f),
+                    components = listOf(
+                        TransformComponent(position = Vec3(0f, -0.25f, -30f), scale = Vec3(34f, 0.5f, 190f)),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            diffuseColor = ColorRgba.fromHex("#6E737B"),
+                            diffuseTexturePath = "Assets/Textures/Materials3D/mat_asphalt.png",
+                            tilingX = 8f,
+                            tilingY = 42f,
+                            shadingMode = MaterialShadingMode.LIT_PBR,
+                            roughness = 0.72f,
+                            metallic = 0.05f,
+                            receiveShadows = true,
+                        ),
+                        Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(34f, 0.5f, 190f), friction = 0.9f, restitution = 0.02f),
+                    ),
+                )
+                for ((railName, rx) in listOf("Guardrail_L" to -17f, "Guardrail_R" to 17f)) {
+                    scene.createObject(
+                        name = railName,
+                        position = Vec3(rx, 0.55f, -30f),
+                        components = listOf(
+                            TransformComponent(position = Vec3(rx, 0.55f, -30f), scale = Vec3(0.6f, 1.1f, 190f)),
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.BOX,
+                                diffuseColor = ColorRgba.fromHex("#DBE3EC"),
+                                diffuseTexturePath = "Assets/Textures/Materials3D/mat_metal_grid.png",
+                                metallic = 0.85f,
+                                roughness = 0.28f,
+                                tilingX = 3f,
+                                tilingY = 24f,
+                            ),
+                            Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(0.6f, 1.1f, 190f)),
+                        ),
+                    )
+                }
+                scene.createObject(
+                    name = "NeonHorizon",
+                    position = Vec3(0f, 0.35f, -124f),
+                    components = listOf(
+                        TransformComponent(position = Vec3(0f, 0.35f, -124f), scale = Vec3(34f, 0.3f, 2f)),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            emissiveColor = ColorRgba.fromHex("#35E7FF"),
+                            emissiveIntensity = 2.4f,
+                            diffuseTexturePath = "Assets/Textures/Materials3D/mat_neon_glow.png",
+                            shadingMode = MaterialShadingMode.LIT_PBR,
+                            castShadows = false,
+                        ),
+                    ),
+                )
+
+                // ---- Player car -------------------------------------------------
+                val carScript = "Scripts/CarRacingController3D.java"
+                atomicWrite(project.resolve(carScript), ScriptTemplates.carRacingController3D("CarRacingController3D"))
+                scene.createObject(
+                    name = "GT_Racer",
+                    position = Vec3(0f, 0.75f, 34f),
+                    components = listOf(
+                        TransformComponent(position = Vec3(0f, 0.75f, 34f), scale = Vec3(1f, 1f, 1f)),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = "Assets/Models/sports_car_3d.obj",
+                            diffuseColor = ColorRgba.fromHex("#D8342F"),
+                            diffuseTexturePath = "Assets/Textures/Materials3D/mat_racing_stripe.png",
+                            metallic = 0.55f,
+                            roughness = 0.22f,
+                            shadingMode = MaterialShadingMode.LIT_PBR,
+                            castShadows = true,
+                            receiveShadows = true,
+                        ),
+                        Rigidbody3DComponent(
+                            bodyType = PhysicsBodyType.DYNAMIC,
+                            mass = 1180f,
+                            drag = 0.12f,
+                            angularDrag = 0.6f,
+                            gravityScale = 1.7f,
+                            useGravity = true,
+                            freezeRotationX = true,
+                            freezeRotationZ = true,
+                            friction = 0.75f,
+                            bounciness = 0.05f,
+                        ),
+                        Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(1.9f, 0.85f, 4.2f), friction = 0.8f),
+                        AudioSourceComponent(
+                            audioAssetPath = "Assets/Audio/sfx_car_engine.wav",
+                            volume = 0.62f,
+                            pitch = 0.85f,
+                            loop = true,
+                            playOnAwake = true,
+                            spatial3D = true,
+                            minDistance = 3f,
+                            maxDistance = 70f,
+                            rolloffFactor = 0.85f,
+                            bus = AudioBus.VEHICLE,
+                        ),
+                        ScriptComponent(scriptAssetPath = carScript, className = "CarRacingController3D"),
+                    ),
+                )
+                for ((lightName, lx) in listOf("CarHeadlight_L" to -0.7f, "CarHeadlight_R" to 0.7f)) {
+                    scene.createObject(
+                        name = lightName,
+                        position = Vec3(lx, 0.9f, 32f),
+                        components = listOf(
+                            LightComponent(
+                                lightType = LightType.SPOT,
+                                color = ColorRgba.fromHex("#FFF3D6"),
+                                intensity = 3.2f,
+                                range = 46f,
+                                spotAngle = 52f,
+                                innerSpotAngle = 24f,
+                                direction = Vec3(0f, -0.16f, -1f),
+                                castShadows = false,
+                            ),
+                        ),
+                    )
+                }
+
+                // ---- Circuit furniture -----------------------------------------
+                scene.createObject(
+                    name = "StartGantry_1",
+                    position = Vec3(0f, 0f, 28f),
+                    components = listOf(
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = "Assets/Models/start_gantry_3d.obj",
+                            diffuseColor = ColorRgba.fromHex("#DDE4EE"),
+                            metallic = 0.7f,
+                            roughness = 0.3f,
+                            emissiveColor = ColorRgba.fromHex("#35E7FF"),
+                            emissiveIntensity = 0.6f,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Checkpoint_Gate",
+                    position = Vec3(0f, 2.6f, -8f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Props/checkpoint_gate.png",
+                            width = 16f,
+                            height = 7f,
+                            filterMode = TextureFilterMode.LINEAR,
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "StuntRamp_1",
+                    position = Vec3(0f, 0f, -44f),
+                    components = listOf(
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = "Assets/Models/ramp_jump_3d.obj",
+                            diffuseColor = ColorRgba.fromHex("#E8B23C"),
+                            metallic = 0.25f,
+                            roughness = 0.45f,
+                        ),
+                        Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(6f, 1.3f, 7f), isTrigger = true),
+                    ),
+                )
+                for ((padName, pz) in listOf("BoostPad_1" to -18f, "BoostPad_2" to -78f)) {
+                    scene.createObject(
+                        name = padName,
+                        position = Vec3(0f, 0.04f, pz),
+                        components = listOf(
+                            TransformComponent(position = Vec3(0f, 0.04f, pz), scale = Vec3(6f, 0.08f, 8f)),
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.BOX,
+                                diffuseTexturePath = "Assets/Textures/Materials3D/mat_neon_glow.png",
+                                emissiveColor = ColorRgba.fromHex("#35E7FF"),
+                                emissiveIntensity = 3.1f,
+                                shadingMode = MaterialShadingMode.LIT_PBR,
+                                castShadows = false,
+                            ),
+                            Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(6f, 0.08f, 8f), isTrigger = true),
+                        ),
+                    )
+                }
+                for (i in 0 until 6) {
+                    val side = if (i % 2 == 0) -1f else 1f
+                    val bz = -6f - i * 16f
+                    scene.createObject(
+                        name = "TrackBarrel_$i",
+                        position = Vec3(side * 14.5f, 0.5f, bz),
+                        components = listOf(
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                                modelAssetPath = "Assets/Models/road_barrel_3d.obj",
+                                diffuseColor = ColorRgba.fromHex("#D8412F"),
+                                roughness = 0.5f,
+                            ),
+                            Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(0.9f, 1.1f, 0.9f), isTrigger = true),
+                        ),
+                    )
+                }
+                // Neon city skyline flanking the circuit
+                for (i in 0 until 10) {
+                    val side = if (i % 2 == 0) -1f else 1f
+                    val bz = 20f - i * 15f
+                    val scaleY = 1.4f + (i % 4) * 0.55f
+                    scene.createObject(
+                        name = "CityTower_$i",
+                        position = Vec3(side * (26f + (i % 3) * 9f), 0f, bz),
+                        components = listOf(
+                            TransformComponent(
+                                position = Vec3(side * (26f + (i % 3) * 9f), 0f, bz),
+                                scale = Vec3(6f, 18f * scaleY, 6f),
+                            ),
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                                modelAssetPath = "Assets/Models/city_building_3d.obj",
+                                diffuseColor = ColorRgba.fromHex(if (i % 3 == 0) "#2A3342" else "#39465C"),
+                                metallic = 0.3f,
+                                roughness = 0.6f,
+                                emissiveColor = ColorRgba.fromHex(if (i % 2 == 0) "#35E7FF" else "#FF2EC4"),
+                                emissiveIntensity = 0.35f,
+                            ),
+                        ),
+                    )
+                }
+                // Roadside pines for depth
+                for (i in 0 until 6) {
+                    val side = if (i % 2 == 0) -1f else 1f
+                    scene.createObject(
+                        name = "RoadsidePine_$i",
+                        position = Vec3(side * 21f, 0f, 12f - i * 22f),
+                        components = listOf(
+                            TransformComponent(position = Vec3(side * 21f, 0f, 12f - i * 22f), scale = Vec3(1.3f, 1.6f, 1.3f)),
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                                modelAssetPath = "Assets/Models/lowpoly_tree.obj",
+                                diffuseColor = ColorRgba.fromHex("#3C6B45"),
+                                roughness = 0.8f,
+                            ),
+                        ),
+                    )
+                }
+            }
         }
+        // Make sure every built-in asset the template references exists on disk.
+        BuiltInAssetPackGenerator.installAssetsForScene(project.rootDir, scene)
         return scene
     }
 

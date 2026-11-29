@@ -18,18 +18,23 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.suraengine.android.R
 import com.suraengine.core.components.AnimatorComponent
+import com.suraengine.core.components.AudioBus
+import com.suraengine.core.components.AudioListenerComponent
 import com.suraengine.core.components.AudioSourceComponent
 import com.suraengine.core.components.CameraComponent
 import com.suraengine.core.components.Collider2DComponent
 import com.suraengine.core.components.Collider3DComponent
 import com.suraengine.core.components.ColliderShape2D
 import com.suraengine.core.components.LightComponent
+import com.suraengine.core.components.LightType
+import com.suraengine.core.components.MaterialShadingMode
 import com.suraengine.core.components.MeshRendererComponent
 import com.suraengine.core.components.ParallaxComponent
 import com.suraengine.core.components.ParticleEmitterComponent
 import com.suraengine.core.components.PhysicsBodyType
 import com.suraengine.core.components.PrimitiveMeshType
 import com.suraengine.core.components.Rigidbody2DComponent
+import com.suraengine.core.components.Rigidbody3DComponent
 import com.suraengine.core.components.ScriptComponent
 import com.suraengine.core.components.SpriteRendererComponent
 import com.suraengine.core.components.SuraComponent
@@ -517,6 +522,44 @@ object InspectorPanelBuilder {
                         },
                     )
                     card.addView(checkRow("Wireframe", comp.wireframe) { comp.wireframe = it; workspace.markDirty("Wireframe"); onMutated() })
+                    card.addView(
+                        labeledDropdown("Shading", MaterialShadingMode.entries.map { it.name }, comp.shadingMode.name) { sel ->
+                            comp.shadingMode = runCatching { MaterialShadingMode.valueOf(sel) }.getOrDefault(MaterialShadingMode.LIT_PBR)
+                            workspace.markDirty("Updated material shading")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Metallic", comp.metallic, "Roughness", comp.roughness) { m, r ->
+                            comp.metallic = m.coerceIn(0f, 1f)
+                            comp.roughness = r.coerceIn(0f, 1f)
+                            workspace.markDirty("Updated PBR material")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        colorSwatchRow("Emissive", comp.emissiveColor) { col ->
+                            comp.emissiveColor = col
+                            workspace.markDirty("Updated emissive color")
+                            workspace.notifyStateChanged()
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Emissive", comp.emissiveIntensity, "Opacity", comp.opacity) { e, o ->
+                            comp.emissiveIntensity = e.coerceIn(0f, 8f)
+                            comp.opacity = o.coerceIn(0f, 1f)
+                            workspace.markDirty("Updated emission/opacity")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        texturePickerRow("Normal Map", comp.normalMapPath) { picked ->
+                            comp.normalMapPath = picked
+                            workspace.markDirty("Set normal map")
+                            onMutated()
+                        },
+                    )
                 }
 
                 is Rigidbody2DComponent -> {
@@ -625,6 +668,13 @@ object InspectorPanelBuilder {
                         },
                     )
                     card.addView(
+                        labeledDropdown("Light Type", LightType.entries.map { it.name }, comp.lightType.name) { sel ->
+                            comp.lightType = runCatching { LightType.valueOf(sel) }.getOrDefault(LightType.DIRECTIONAL)
+                            workspace.markDirty("Updated light type")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
                         floatPairRow("Intensity", comp.intensity, "Range", comp.range) { i, r ->
                             comp.intensity = i.coerceAtLeast(0f)
                             comp.range = r.coerceAtLeast(0.5f)
@@ -632,6 +682,87 @@ object InspectorPanelBuilder {
                             onMutated()
                         },
                     )
+                    card.addView(
+                        floatPairRow("Spot Angle", comp.spotAngle, "Inner", comp.innerSpotAngle) { a, b ->
+                            comp.spotAngle = a.coerceIn(1f, 179f)
+                            comp.innerSpotAngle = b.coerceIn(0f, comp.spotAngle)
+                            workspace.markDirty("Updated spot cone")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatTripleRow("Dir X", comp.direction.x, "Y", comp.direction.y, "Z", comp.direction.z) { x, y, z ->
+                            comp.direction = Vec3(x, y, z)
+                            workspace.markDirty("Updated light direction")
+                            onMutated()
+                        },
+                    )
+                    card.addView(checkRow("Cast Shadows", comp.castShadows) { comp.castShadows = it; workspace.markDirty("Light shadows"); onMutated() })
+                }
+
+                is AudioListenerComponent -> {
+                    card.addView(
+                        floatPairRow("Master", comp.masterVolume, "SFX", comp.sfxVolume) { m, sfx ->
+                            comp.masterVolume = m.coerceIn(0f, 1f)
+                            comp.sfxVolume = sfx.coerceIn(0f, 1f)
+                            workspace.markDirty("Updated master/SFX bus")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Music", comp.musicVolume, "Ambient", comp.ambientVolume) { mu, am ->
+                            comp.musicVolume = mu.coerceIn(0f, 1f)
+                            comp.ambientVolume = am.coerceIn(0f, 1f)
+                            workspace.markDirty("Updated music/ambient bus")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Vehicle", comp.vehicleVolume, "Doppler", comp.dopplerScale) { v, d ->
+                            comp.vehicleVolume = v.coerceIn(0f, 1f)
+                            comp.dopplerScale = d.coerceIn(0f, 3f)
+                            workspace.markDirty("Updated vehicle bus")
+                            onMutated()
+                        },
+                    )
+                }
+
+                is Rigidbody3DComponent -> {
+                    card.addView(
+                        labeledDropdown("Body Type", PhysicsBodyType.entries.map { it.name }, comp.bodyType.name) { sel ->
+                            comp.bodyType = runCatching { PhysicsBodyType.valueOf(sel) }.getOrDefault(PhysicsBodyType.DYNAMIC)
+                            workspace.markDirty("Updated 3D body type")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Mass", comp.mass, "Gravity", comp.gravityScale) { m, g ->
+                            comp.mass = m.coerceAtLeast(0.01f)
+                            comp.gravityScale = g
+                            workspace.markDirty("Updated 3D rigidbody")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Drag", comp.drag, "Ang Drag", comp.angularDrag) { d, ad ->
+                            comp.drag = d.coerceIn(0f, 20f)
+                            comp.angularDrag = ad.coerceIn(0f, 20f)
+                            workspace.markDirty("Updated 3D damping")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Friction", comp.friction, "Bounce", comp.bounciness) { f, b ->
+                            comp.friction = f.coerceIn(0f, 5f)
+                            comp.bounciness = b.coerceIn(0f, 1.5f)
+                            workspace.markDirty("Updated 3D contact")
+                            onMutated()
+                        },
+                    )
+                    val freezeRow = hRow()
+                    freezeRow.addView(checkRow("Use Gravity", comp.useGravity) { comp.useGravity = it; workspace.markDirty("Gravity"); onMutated() })
+                    freezeRow.addView(checkRow("Freeze Y", comp.freezeRotationY) { comp.freezeRotationY = it; workspace.markDirty("Freeze Y"); onMutated() })
+                    card.addView(freezeRow)
                 }
 
                 is AudioSourceComponent -> {
@@ -648,6 +779,33 @@ object InspectorPanelBuilder {
                     optRow.addView(checkRow("Loop", comp.loop) { comp.loop = it; workspace.markDirty("Audio loop"); onMutated() })
                     optRow.addView(checkRow("Play On Awake", comp.playOnAwake) { comp.playOnAwake = it; workspace.markDirty("Audio awake"); onMutated() })
                     card.addView(optRow)
+                    val spatialRow = hRow()
+                    spatialRow.addView(checkRow("3D Spatial", comp.spatial3D) { comp.spatial3D = it; workspace.markDirty("Spatial 3D"); onMutated() })
+                    spatialRow.addView(checkRow("2D Pan", comp.spatial2D) { comp.spatial2D = it; workspace.markDirty("Spatial 2D"); onMutated() })
+                    card.addView(spatialRow)
+                    card.addView(
+                        labeledDropdown("Bus", AudioBus.entries.map { it.name }, comp.bus.name) { sel ->
+                            comp.bus = runCatching { AudioBus.valueOf(sel) }.getOrDefault(AudioBus.SFX)
+                            workspace.markDirty("Updated audio bus")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Min Dist", comp.minDistance, "Max Dist", comp.maxDistance) { mn, mx ->
+                            comp.minDistance = mn.coerceAtLeast(0.1f)
+                            comp.maxDistance = mx.coerceAtLeast(comp.minDistance + 0.1f)
+                            workspace.markDirty("Updated 3D falloff")
+                            onMutated()
+                        },
+                    )
+                    card.addView(
+                        floatPairRow("Rolloff", comp.rolloffFactor, "Doppler", comp.dopplerLevel) { r, d ->
+                            comp.rolloffFactor = r.coerceIn(0f, 4f)
+                            comp.dopplerLevel = d.coerceIn(0f, 2f)
+                            workspace.markDirty("Updated 3D audio")
+                            onMutated()
+                        },
+                    )
                 }
 
                 is ParticleEmitterComponent -> {
@@ -997,6 +1155,25 @@ object InspectorPanelBuilder {
                 labeledMiniFloat(l2, v2) { cur2 = it; onCommit(cur1, cur2) },
                 LinearLayout.LayoutParams(0, 26.dpPx(), 1f),
             )
+            return row
+        }
+
+        private fun floatTripleRow(
+            l1: String,
+            v1: Float,
+            l2: String,
+            v2: Float,
+            l3: String,
+            v3: Float,
+            onCommit: (Float, Float, Float) -> Unit,
+        ): View {
+            var c1 = v1
+            var c2 = v2
+            var c3 = v3
+            val row = hRow().apply { setPadding(0, 2.dpPx(), 0, 2.dpPx()) }
+            row.addView(labeledMiniFloat(l1, v1) { c1 = it; onCommit(c1, c2, c3) }, LinearLayout.LayoutParams(0, 26.dpPx(), 1f).apply { marginEnd = 4.dpPx() })
+            row.addView(labeledMiniFloat(l2, v2) { c2 = it; onCommit(c1, c2, c3) }, LinearLayout.LayoutParams(0, 26.dpPx(), 1f).apply { marginEnd = 4.dpPx() })
+            row.addView(labeledMiniFloat(l3, v3) { c3 = it; onCommit(c1, c2, c3) }, LinearLayout.LayoutParams(0, 26.dpPx(), 1f))
             return row
         }
 
