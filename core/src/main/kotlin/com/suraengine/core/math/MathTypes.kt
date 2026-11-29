@@ -16,6 +16,7 @@ data class Vec2(
     operator fun plus(other: Vec2): Vec2 = Vec2(x + other.x, y + other.y)
     operator fun minus(other: Vec2): Vec2 = Vec2(x - other.x, y - other.y)
     operator fun times(scalar: Float): Vec2 = Vec2(x * scalar, y * scalar)
+    operator fun div(scalar: Float): Vec2 = Vec2(x / scalar, y / scalar)
     fun length(): Float = sqrt(x * x + y * y)
     fun normalized(): Vec2 {
         val len = length()
@@ -39,6 +40,7 @@ data class Vec3(
     operator fun plus(other: Vec3): Vec3 = Vec3(x + other.x, y + other.y, z + other.z)
     operator fun minus(other: Vec3): Vec3 = Vec3(x - other.x, y - other.y, z - other.z)
     operator fun times(scalar: Float): Vec3 = Vec3(x * scalar, y * scalar, z * scalar)
+    operator fun div(scalar: Float): Vec3 = Vec3(x / scalar, y / scalar, z / scalar)
     fun length(): Float = sqrt(x * x + y * y + z * z)
     fun normalized(): Vec3 {
         val len = length()
