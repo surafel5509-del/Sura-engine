@@ -26,8 +26,9 @@ if [ "$INSTALL_RC" -ne 0 ]; then
 fi
 
 adb logcat -c
-echo "Launching com.suraengine.android/.EditorActivity..."
-START_OUT=$(adb shell am start -W -n com.suraengine.android/.EditorActivity 2>&1)
+# v4.0: the launcher entry point is the exported SplashActivity, which hands over to EditorActivity.
+echo "Launching com.suraengine.android/.SplashActivity (LAUNCHER) ..."
+START_OUT=$(adb shell am start -W -n com.suraengine.android/.SplashActivity 2>&1)
 echo "$START_OUT"
 
 sleep 10
@@ -65,6 +66,6 @@ if [ -z "$PID2" ]; then
   exit 1
 fi
 
-SUMMARY=$(printf "SURA ENGINE launched cleanly and stayed alive on real Android KVM emulator (PID=%s -> %s).\n%s\nGL/libGDX:\n%s" "$PID" "$PID2" "$TOP_RESUMED" "$GL_LOGS" | head -n 40)
+SUMMARY=$(printf "SURA STUDIO v4.0 splash -> editor launched cleanly and stayed alive on real Android KVM emulator (PID=%s -> %s).\n%s\nGL/libGDX:\n%s" "$PID" "$PID2" "$TOP_RESUMED" "$GL_LOGS" | head -n 40)
 emit_annotation "notice" "Real Android Emulator Runtime Verified" "$SUMMARY"
 exit 0
