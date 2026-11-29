@@ -14,6 +14,8 @@ import com.badlogic.gdx.math.Vector3
 import com.suraengine.core.components.CameraComponent
 import com.suraengine.core.components.SpriteRendererComponent
 import com.suraengine.core.components.TileMapComponent
+import com.suraengine.core.assets.TextureImportSettings
+import com.suraengine.core.assets.TextureImportSettingsStore
 import com.suraengine.core.engine.*
 import com.suraengine.core.input.InputSnapshot
 import com.suraengine.core.math.MathUtil

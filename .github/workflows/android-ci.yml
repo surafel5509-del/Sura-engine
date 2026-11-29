@@ -41,7 +41,7 @@ jobs:
             echo "::error title=Unit Test Failure::$ERR"
             exit "$RC"
           fi
-          echo "::notice title=Unit Tests Passed::Core (v3.0 3D physics, procedural meshes, 86-asset pack, flagship demos & sandboxed demo scripts), Editor (v3.0 chrome), AI, and Build-Pipeline test suites all passed."
+          echo "::notice title=Unit Tests Passed::Core (v4.0 texture import pipeline, 3D animation authoring, v3.0 physics & flagship demos), Editor, AI, and Build-Pipeline suites all passed."
 
       - name: Run Android Robolectric Startup Tests (SDK 26, 28, 34)
         run: |
@@ -57,7 +57,7 @@ jobs:
             echo "::error title=Robolectric Test Failure::$MSG"
             exit "$RC"
           fi
-          echo "::notice title=Robolectric Passed::EditorActivity, v3.0 viewport chrome & all 11 studio dialogs passed on SDK 26 (Android 8), SDK 28 (Android 9), and SDK 34 (Android 14) — including both flagship demo templates."
+          echo "::notice title=Robolectric Passed::EditorActivity, Unity-class chrome, Animator panel & all 11 studio dialogs passed on SDK 26/28/34 — including both flagship demo templates."
 
       - name: Run Android Lint (NewApi / MinSdk 26 / Resources Audit)
         run: |
