@@ -12,13 +12,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-data class RaycastHit3D(
-    val objectId: String,
-    val point: Vec3,
-    val normal: Vec3,
-    val distance: Float,
-)
-
 data class CollisionEvent3D(
     val objectAId: String,
     val objectBId: String,
@@ -64,11 +57,11 @@ class PhysicsWorld3D {
     }
 
     fun setVelocity(scene: Scene, objectId: String, velocity: Vec3) {
-        scene.getObject(objectId)?.getComponent(Rigidbody3DComponent::class.java)?.linearVelocity = velocity.copyOf()
+        scene.getObject(objectId)?.getComponent<Rigidbody3DComponent>()?.linearVelocity = velocity.copyOf()
     }
 
     fun getVelocity(scene: Scene, objectId: String): Vec3 =
-        scene.getObject(objectId)?.getComponent(Rigidbody3DComponent::class.java)?.linearVelocity?.copyOf() ?: Vec3.ZERO
+        scene.getObject(objectId)?.getComponent<Rigidbody3DComponent>()?.linearVelocity?.copyOf() ?: Vec3.ZERO
 
     fun isGrounded(objectId: String): Boolean = groundedIds.contains(objectId)
 
@@ -163,10 +156,10 @@ class PhysicsWorld3D {
 
     private fun stepFixed(scene: Scene, dt: Float) {
         val entries = ArrayList<BodyEntry>()
-        for (obj in scene.allObjects()) {
+        for (obj in scene.objects.values) {
             if (!obj.active) continue
-            val rb = obj.getComponent(Rigidbody3DComponent::class.java)?.takeIf { it.enabled }
-            val col = obj.getComponent(Collider3DComponent::class.java)?.takeIf { it.enabled }
+            val rb = obj.getComponent<Rigidbody3DComponent>()?.takeIf { it.enabled }
+            val col = obj.getComponent<Collider3DComponent>()?.takeIf { it.enabled }
             if (rb != null || col != null) {
                 entries.add(buildEntry(obj, rb, col))
             }
@@ -206,7 +199,7 @@ class PhysicsWorld3D {
 
             // Integrate angular rotation respecting freeze flags
             val av = rb.angularVelocity
-            if (av.lengthSquared() > 1e-6f) {
+            if (av.dot(av) > 1e-6f) {
                 val rot = e.obj.transform.rotationEuler
                 e.obj.transform.rotationEuler = Vec3(
                     if (rb.freezeRotationX) rot.x else rot.x + av.x * dt,
@@ -347,13 +340,13 @@ class PhysicsWorld3D {
      */
     fun raycast(scene: Scene, origin: Vec3, direction: Vec3, maxDistance: Float = 200f): RaycastHit3D? {
         val dir = direction.normalized()
-        if (dir.lengthSquared() < 1e-6f) return null
+        if (dir.dot(dir) < 1e-6f) return null
         var bestHit: RaycastHit3D? = null
         var bestDist = maxDistance
 
-        for (obj in scene.allObjects()) {
+        for (obj in scene.objects.values) {
             if (!obj.active) continue
-            val col = obj.getComponent(Collider3DComponent::class.java)?.takeIf { it.enabled } ?: continue
+            val col = obj.getComponent<Collider3DComponent>()?.takeIf { it.enabled } ?: continue
             val entry = buildEntry(obj, null, col)
             val hit = intersectRayAabb(origin, dir, entry, bestDist) ?: continue
             if (hit.distance < bestDist) {

@@ -215,6 +215,7 @@ data class RaycastHit3D(
     val objectId: String,
     val distance: Float,
     val point: Vec3,
+    val normal: Vec3 = Vec3.UP,
 )
 
 /**
@@ -237,6 +238,18 @@ object Collision3DSystem {
                     val d = col.radius * 2f * maxS
                     Bounds3.fromCenterSize(center = center, size = Vec3(d, d, d))
                 }
+                ColliderShape3D.CAPSULE -> Bounds3.fromCenterSize(
+                    center = center,
+                    size = Vec3(
+                        col.radius * 2f * abs(wt.scale.x),
+                        col.size.y * abs(wt.scale.y),
+                        col.radius * 2f * abs(wt.scale.z),
+                    ),
+                )
+                ColliderShape3D.MESH_BOUNDS -> Bounds3.fromCenterSize(
+                    center = center,
+                    size = Vec3(col.size.x * wt.scale.x, col.size.y * wt.scale.y, col.size.z * wt.scale.z),
+                )
             }
         } else {
             Bounds3.fromCenterSize(center = wt.position, size = wt.scale)

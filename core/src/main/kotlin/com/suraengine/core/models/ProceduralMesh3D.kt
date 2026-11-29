@@ -94,7 +94,7 @@ class ProceduralMesh3D(
                 val v1 = vertices.getOrNull(idx[k]) ?: continue
                 val v2 = vertices.getOrNull(idx[k + 1]) ?: continue
                 val n = (v1 - v0).cross(v2 - v0).normalized()
-                out.add(Triangle3D(v0, v1, v2, if (n.lengthSquared() < 1e-6f) Vec3.UP else n))
+                out.add(Triangle3D(v0, v1, v2, if (n.dot(n) < 1e-6f) Vec3.UP else n))
             }
         }
         return out
@@ -380,7 +380,7 @@ class ProceduralMesh3D(
                 for (vi in f.vertexIndices) accum[vi] = accum[vi] + n
             }
             for (n in accum) {
-                val u = n.normalized().let { if (it.lengthSquared() < 1e-6f) Vec3.UP else it }
+                val u = n.normalized().let { if (it.dot(it) < 1e-6f) Vec3.UP else it }
                 sb.append(String.format(Locale.US, "vn %.5f %.5f %.5f\n", u.x, u.y, u.z))
             }
             for (f in faces) {
@@ -401,7 +401,7 @@ class ProceduralMesh3D(
                     val v0 = vertices[f.vertexIndices[0]]
                     val v1 = vertices[f.vertexIndices[1]]
                     val v2 = vertices[f.vertexIndices[2]]
-                    (v1 - v0).cross(v2 - v0).normalized().let { if (it.lengthSquared() < 1e-6f) Vec3.UP else it }
+                    (v1 - v0).cross(v2 - v0).normalized().let { if (it.dot(it) < 1e-6f) Vec3.UP else it }
                 } else Vec3.UP
                 faceNormals.add(n)
                 sb.append(String.format(Locale.US, "vn %.5f %.5f %.5f\n", n.x, n.y, n.z))
