@@ -140,13 +140,13 @@ object GlbReader {
             diagnostics = diagnostics,
         )
 
-        val images = readImages(root, binary, warn, info)
-        val textures = readTextures(root, images, info)
-        val materials = readMaterials(root, textures, extensionsUsed, info, warn)
-        val meshes = readMeshes(root, binary, error, warn, info)
-        val nodes = readNodes(root, info)
-        val skins = readSkins(root, binary, warn)
-        val animations = readAnimations(root, binary, warn, info)
+        val images = readImages(root, binary, ::warn, ::info)
+        val textures = readTextures(root, images, ::info)
+        val materials = readMaterials(root, textures, extensionsUsed, ::info, ::warn)
+        val meshes = readMeshes(root, binary, ::error, ::warn, ::info)
+        val nodes = readNodes(root, ::info)
+        val skins = readSkins(root, binary, ::warn)
+        val animations = readAnimations(root, binary, ::warn, ::info)
         val scenes = readScenes(root)
         val defaultScene = root.int("scene", 0)
 
