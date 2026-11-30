@@ -301,6 +301,6 @@ class TerrainGrid(
         /** Cheap deterministic hash for scatter jitter, exposed for tests. */
         fun hash01(a: Int, b: Int, seed: Int): Float = hash2(a, b, seed)
 
-            fun directionFromSlope(normal: Vec3): Float = atan2(normal.x, normal.z) * 180f / PI
+            fun directionFromSlope(normal: Vec3): Float = atan2(normal.x, normal.z) * 180f / PI.toFloat()
     }
 }
