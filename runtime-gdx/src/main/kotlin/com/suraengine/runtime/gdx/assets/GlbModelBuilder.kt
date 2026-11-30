@@ -100,14 +100,12 @@ object GlbModelBuilder {
 
         val pending = mutableListOf<PendingPrimitive>()
         val ordered = asset.nodes.sortedBy { it.index }
+        val created = arrayOfNulls<Node>(asset.nodes.size.coerceAtLeast(1))
         for (node in ordered) {
             val name = names[node.index] ?: continue
-            val parent = asset.nodes.firstOrNull { it.children.contains(node.index) }
-            val nodeRef: Node = if (parent != null && names[parent.index] != null) {
-                builder.node(name, names[parent.index])
-            } else {
-                builder.node(name)
-            }
+            val nodeRef: Node = builder.node()
+            nodeRef.id = name
+            created[node.index] = nodeRef
             nodeRef.translation.set(node.translation[0], node.translation[1], node.translation[2])
             nodeRef.rotation.set(node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3])
             nodeRef.scale.set(node.scale[0], node.scale[1], node.scale[2])
@@ -133,13 +131,27 @@ object GlbModelBuilder {
         }
 
         val model = builder.end()
-        val meshes = model.meshes.map { it.meshPart.mesh }
+        // Rebuild the glTF node hierarchy on the finished model (ModelBuilder only exposes flat nodes).
+        val byId = HashMap<String, Node>()
+        for (i in 0 until model.nodes.size) {
+            val n = model.nodes.get(i)
+            byId[n.id] = n
+        }
+        for (node in ordered) {
+            val parent = asset.nodes.firstOrNull { it.children.contains(node.index) } ?: continue
+            val parentName = names[parent.index] ?: continue
+            val childName = names[node.index] ?: continue
+            val parentNode = byId[parentName] ?: continue
+            val childNode = byId[childName] ?: continue
+            if (childNode.parent == null) parentNode.addChild(childNode)
+        }
+        val meshes = model.meshes.map { it.mesh }
 
         val glbSkinned = pending.mapNotNull { entry ->
             val skin = asset.skins.getOrNull(entry.skinIndex) ?: return@mapNotNull null
             val joints = entry.primitive.joints ?: return@mapNotNull null
             val weights = entry.primitive.weights ?: return@mapNotNull null
-            val mesh = model.meshes.firstOrNull { it.meshPart.id == entry.partId }?.meshPart?.mesh ?: return@mapNotNull null
+            val mesh = model.meshes.firstOrNull { it.id == entry.partId }?.mesh ?: return@mapNotNull null
             SkinnedPrimitive(
                 mesh = mesh,
                 layout = entry.layout,
@@ -226,8 +238,9 @@ object GlbModelBuilder {
         part.vertex(vertices, 0, vertexCount)
 
         val indices = primitive.indices
-        val shorts = ShortArray(indices.size) { indices[it].coerceIn(0, vertexCount - 1).toShort() }
-        part.index(shorts, 0, shorts.size)
+        for (index in indices) {
+            part.index(index.coerceIn(0, vertexCount - 1).toShort())
+        }
 
         val colorFloats = if (hasColors) 4 else 0
         val layout = VertexLayout(
@@ -288,16 +301,12 @@ object GlbModelBuilder {
             val attribute = TextureAttribute.createDiffuse(it)
             attribute.offsetU = offsetX
             attribute.offsetV = offsetY
-            attribute.uScale = tilingX
-            attribute.vScale = tilingY
             material.set(attribute)
         }
         (textures.forPath(override?.normalTexture) ?: textures.forRef(glb.normalTexture))?.let {
             val attribute = TextureAttribute.createNormal(it)
             attribute.offsetU = offsetX
             attribute.offsetV = offsetY
-            attribute.uScale = tilingX
-            attribute.vScale = tilingY
             material.set(attribute)
         }
         (textures.forPath(override?.emissiveTexture) ?: textures.forRef(glb.emissiveTexture))?.let {
