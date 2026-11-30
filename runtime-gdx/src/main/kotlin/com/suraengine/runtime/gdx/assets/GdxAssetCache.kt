@@ -51,6 +51,13 @@ class GdxAssetCache : Disposable {
     private val atlases = LinkedHashMap<String, TextureAtlas>()
     private val models = LinkedHashMap<String, Model>()
     private val glbModels = LinkedHashMap<String, GlbModelBuilder.BuiltGlbModel>()
+    /** Textures decoded straight from a GLB's embedded image bufferViews. */
+    private val embeddedTextures = LinkedHashMap<String, Texture>()
+    /** GPU texture budget, pushed in from `EngineSettings.graphics.maxTextureSize`. */
+    var textureSizeBudget: Int = 2048
+    /** Last texture failure (path + reason) so the console can explain a missing texture. */
+    var lastTextureError: String? = null
+        private set
     private val glbAssets = LinkedHashMap<String, GlbAsset>()
     private var manifestStore: GlbManifestStore? = null
     private val primitiveModels = LinkedHashMap<PrimitiveMeshType, Model>()
@@ -161,14 +168,28 @@ class GdxAssetCache : Disposable {
             }
             return existing.texture
         }
-        val handle = resolveFileHandle(relativePath) ?: return null
-        return runCatching {
-            val useMipMaps = filterMode == TextureFilterMode.MIPMAP_LINEAR
-            val tex = Texture(handle, useMipMaps)
+        val handle = resolveFileHandle(relativePath)
+        if (handle == null) {
+            lastTextureError = "Texture not found in project: $relativePath"
+            return null
+        }
+        val useMipMaps = filterMode == TextureFilterMode.MIPMAP_LINEAR
+        val loaded = runCatching {
+            // Decode through Pixmap so huge (4K) images can be downsampled to the GPU budget
+            // instead of failing to upload, which used to leave 3D materials untextured.
+            val pixmap = Pixmap(handle)
+            val scaled = downsampleIfNeeded(pixmap, textureSizeBudget)
+            val tex = try {
+                Texture(scaled, useMipMaps)
+            } finally {
+                scaled.dispose()
+            }
             applyTextureParams(tex, useMipMaps, filterMode, wrapMode)
-            textures[relativePath] = CachedTexture(tex, useMipMaps, filterMode, wrapMode)
-            tex
-        }.getOrNull()
+            CachedTexture(tex, useMipMaps, filterMode, wrapMode)
+        }.onFailure { lastTextureError = "Failed to load texture $relativePath: ${it.message}" }.getOrNull()
+        if (loaded == null) return null
+        textures[relativePath] = loaded
+        return loaded.texture
     }
 
     /**
@@ -385,7 +406,6 @@ class GdxAssetCache : Disposable {
                 textures = object : GlbModelBuilder.TextureResolver {
                     override fun forRef(ref: GlbTextureRef?): Texture? {
                         val imageIndex = ref?.imageIndex ?: return null
-                        val path = manifest?.imageFiles?.get(imageIndex) ?: return null
                         val filter = when {
                             ref.sampler.minFilter >= 9984 -> TextureFilterMode.MIPMAP_LINEAR
                             ref.sampler.magFilter == 9729 -> TextureFilterMode.LINEAR
@@ -396,7 +416,12 @@ class GdxAssetCache : Disposable {
                             33648 -> TextureWrapMode.MIRRORED_REPEAT
                             else -> TextureWrapMode.CLAMP
                         }
-                        return getTexture(path, filter, wrap)
+                        val path = manifest?.imageFiles?.get(imageIndex)
+                        if (!path.isNullOrBlank()) {
+                            getTexture(path, filter, wrap)?.let { return it }
+                        }
+                        // No manifest (or textures were not extracted): decode the embedded image.
+                        return embeddedTexture(relativePath, asset, imageIndex, filter, wrap)
                     }
 
                     override fun forPath(projectRelativePath: String?): Texture? =
@@ -407,6 +432,41 @@ class GdxAssetCache : Disposable {
         glbModels[relativePath] = built
         models[relativePath] = built.model
         return built
+    }
+
+    /**
+     * Decodes a texture that lives inside the GLB itself (an image with a bufferView and no
+     * external file). This is the path that makes `.glb` files textured even when no import manifest exists
+     * (for example a model dropped into the project with the generic SAF importer).
+     */
+    private fun embeddedTexture(
+        modelPath: String,
+        asset: GlbAsset,
+        imageIndex: Int,
+        filterMode: TextureFilterMode,
+        wrapMode: TextureWrapMode,
+    ): Texture? {
+        val key = "$modelPath#$imageIndex"
+        embeddedTextures[key]?.let { return it }
+        val bytes = asset.images.getOrNull(imageIndex)?.bytes
+        if (bytes == null || bytes.isEmpty()) {
+            lastTextureError = "GLB image $imageIndex has no embedded data and no external file"
+            return null
+        }
+        val loaded = runCatching {
+            val pixmap = Pixmap(bytes, 0, bytes.size)
+            val scaled = downsampleIfNeeded(pixmap, textureSizeBudget)
+            val tex = try {
+                Texture(scaled, true)
+            } finally {
+                scaled.dispose()
+            }
+            applyTextureParams(tex, true, filterMode, wrapMode)
+            tex
+        }.onFailure { lastTextureError = "Failed to decode embedded GLB image $imageIndex: ${it.message}" }
+            .getOrNull() ?: return null
+        embeddedTextures[key] = loaded
+        return loaded
     }
 
     /** Drops a GLB model so material edits / re-imports show up immediately. */
@@ -456,6 +516,8 @@ class GdxAssetCache : Disposable {
         glbModels.values.forEach { runCatching { it.model.dispose() } }
         glbModels.clear()
         glbAssets.clear()
+        embeddedTextures.values.forEach { runCatching { it.dispose() } }
+        embeddedTextures.clear()
         manifestStore?.invalidate()
         fonts.values.forEach { it.dispose() }
         fonts.clear()

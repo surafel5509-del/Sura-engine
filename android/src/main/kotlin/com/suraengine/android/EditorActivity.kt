@@ -128,8 +128,18 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 val header = if (result.hasErrors) "Imported with errors" else "Imported GLB"
                 workspace.console.success(
                     LogCategory.ASSETS,
-                    "$header: ${result.asset.name} · ${result.asset.meshCount} meshes · ${result.asset.materialCount} materials · ${result.asset.boneCount} bones · ${result.asset.animationCount} clips → ${result.modelRelativePath}",
+                    "$header: ${result.asset.name} · ${result.asset.meshCount} meshes · ${result.asset.materialCount} materials · " +
+                        "${result.asset.boneCount} bones · ${result.asset.animationCount} clips · ${result.texturesWritten} textures → ${result.modelRelativePath}",
                 )
+                // Drop the model straight into the open scene so the textured result is visible.
+                if (workspace.activeProject != null) {
+                    val placed = workspace.instantiateAssetAt(result.modelRelativePath, Vec3(0f, 0f, 0f))
+                    if (placed != null) {
+                        workspace.console.info(LogCategory.ASSETS, "Placed '${placed.name}' at world origin; material overrides load from ${result.manifestRelativePath}.")
+                        refreshHierarchyUi()
+                        viewportFragment?.gdxApp?.invalidateModelCache(result.modelRelativePath)
+                    }
+                }
                 result.diagnostics.take(6).forEach { diagnostic ->
                     when (diagnostic.severity) {
                         GlbSeverity.ERROR -> workspace.console.error(LogCategory.ASSETS, diagnostic.format())

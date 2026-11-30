@@ -239,7 +239,7 @@ object GlbModelBuilder {
             val uv = primitive.uvs
             if (uv != null && uv.size >= (v + 1) * 2) {
                 vertices[o++] = uv[v * 2]
-                vertices[o++] = uv[v * 2 + 1]
+                vertices[o++] = 1f - uv[v * 2 + 1] // glTF is top-left origin, GL is bottom-left
             }
         }
 
@@ -344,12 +344,16 @@ object GlbModelBuilder {
             val attribute = TextureAttribute.createDiffuse(it)
             attribute.offsetU = offsetX
             attribute.offsetV = offsetY
+            attribute.scaleU = tilingX
+            attribute.scaleV = tilingY
             material.set(attribute)
         }
         (textures.forPath(override?.normalTexture) ?: textures.forRef(glb.normalTexture))?.let {
             val attribute = TextureAttribute.createNormal(it)
             attribute.offsetU = offsetX
             attribute.offsetV = offsetY
+            attribute.scaleU = tilingX
+            attribute.scaleV = tilingY
             material.set(attribute)
         }
         (textures.forPath(override?.emissiveTexture) ?: textures.forRef(glb.emissiveTexture))?.let {

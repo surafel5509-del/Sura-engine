@@ -92,6 +92,10 @@ class SceneRenderer3D(
     private val modelBoundsCache = java.util.IdentityHashMap<Model, BoundingBox>()
     private val materialColor = Color()
     private val fogTint = Color()
+    private companion object {
+        /** `MeshRendererComponent.diffuseColor` default — means "no tint" once a texture is set. */
+        const val DEFAULT_MESH_ALBEDO_HEX = "#7D8DA3"
+    }
     private val sunCore = Color()
 
     var lastDrawCalls: Int = 0
@@ -361,6 +365,12 @@ class SceneRenderer3D(
         indices / 3
     }.getOrDefault(0)
 
+    private fun isImportedGlb(mesh: MeshRendererComponent): Boolean {
+        if (mesh.primitiveType != PrimitiveMeshType.CUSTOM_MODEL) return false
+        val path = mesh.modelAssetPath.lowercase()
+        return path.endsWith(".glb") || path.endsWith(".gltf")
+    }
+
     /** 0 = crisp, 1 = fully swallowed by fog. */
     private fun fogFactor(scene: Scene, worldPos: Vec3): Float {
         if (!scene.fogEnabled) return 0f
@@ -380,6 +390,11 @@ class SceneRenderer3D(
         shadingMode: ViewportShadingMode,
         worldPosition: Vec3,
     ) {
+        // Imported glTF models bring their own materials (base colour, textures, alpha mode).
+        // Overwriting them here used to strip the diffuse texture every frame, which is exactly
+        // why imported models rendered untextured.
+        if (isImportedGlb(mesh)) return
+
         val scene = currentScene
         val fog = if (scene != null) fogFactor(scene, worldPosition) else 0f
         val fogColor = scene?.fogColor
@@ -443,6 +458,12 @@ class SceneRenderer3D(
             }
 
             if (tex != null) {
+                // Unity semantics: the texture provides albedo, the colour is a tint. The old
+                // blue-grey default (#7D8DA3) used to darken every textured surface, so treat
+                // that exact default as "no tint".
+                if (mesh.diffuseColor.toHexRgb().equals(DEFAULT_MESH_ALBEDO_HEX, ignoreCase = true)) {
+                    mat.set(ColorAttribute.createDiffuse(1f, 1f, 1f, 1f))
+                }
                 val ta = TextureAttribute.createDiffuse(tex).apply {
                     scaleU = mesh.tilingX.coerceAtLeast(0.05f)
                     scaleV = mesh.tilingY.coerceAtLeast(0.05f)
@@ -451,7 +472,15 @@ class SceneRenderer3D(
                 }
                 mat.set(ta)
             } else {
-                mat.remove(TextureAttribute.Diffuse)
+                // The model (OBJ / G3DJ / G3DB) may ship its own texture: keep it instead of
+                // deleting it just because the component has no explicit texture path.
+                val existing = mat.get(TextureAttribute.Diffuse) as? TextureAttribute
+                if (existing != null) {
+                    existing.scaleU = mesh.tilingX.coerceAtLeast(0.05f)
+                    existing.scaleV = mesh.tilingY.coerceAtLeast(0.05f)
+                } else {
+                    mat.remove(TextureAttribute.Diffuse)
+                }
             }
 
             val alpha = mesh.opacity.coerceIn(0f, 1f) * (1f - fog * 0.55f)

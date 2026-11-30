@@ -50,6 +50,13 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 - `GraphicsPreset` (LOW / MEDIUM / HIGH / ULTRA) drives MSAA, draw distance, shadow distance, max texture size, shadow-map resolution, render scale and LOD bias; Project ▸ *Graphics Preset* cycles it live.
 - `DeviceProfiles` + `DeviceTuner` classify the phone by RAM / cores / GLES version and pick a tier on first launch (`autoPreset`), while any manual preset choice pins the setting. The profiler readout now also reports triangle counts.
 
+### 4. Texture rendering fixes (v4.1.1)
+- Imported glTF materials were being **overwritten every frame** by the component material path, which stripped the diffuse texture (the model rendered untextured). Imported `.glb`/`.gltf` instances now keep their own materials.
+- Textures embedded in the GLB are decoded straight from the binary when no import manifest / extracted texture exists, so a dropped-in `.glb` is textured on first frame.
+- Huge 4K source textures are decoded through `Pixmap` and downsampled to the GPU budget (`GraphicsSettings.maxTextureSize`) instead of failing to upload, and failures are reported instead of being swallowed.
+- Default blue-grey albedo no longer darkens textured primitives (texture × white, Unity semantics), UV tiling from manifests is applied to imported materials, and glTF UVs are V-flipped into OpenGL space.
+- Importing a GLB now also places the model at the world origin so you can see it immediately.
+
 ---
 
 ## What’s New in v4.0 — “Unity Mobile”

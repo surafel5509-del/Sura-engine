@@ -128,6 +128,7 @@ class SuraGdxApplication(
         audioEngine = GdxAudioEngine(assetCache)
         renderer2D = SceneRenderer2D(assetCache)
         assetCache.importSettingsProvider = { path -> currentImportSettings(path) }
+        assetCache.textureSizeBudget = workspace.settings.graphics.maxTextureSize
         renderer3D = SceneRenderer3D(assetCache)
         hudOverlay = Scene2DHudOverlay(assetCache, inputSnapshot)
         physics2D = Box2DPhysicsWorld()
