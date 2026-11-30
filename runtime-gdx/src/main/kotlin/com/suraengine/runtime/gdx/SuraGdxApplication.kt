@@ -315,6 +315,7 @@ class SuraGdxApplication(
                 frustumCulling = workspace.settings.graphics.frustumCulling,
                 drawDistance = workspace.settings.graphics.drawDistance,
                 shadowDistance = workspace.settings.graphics.shadowDistance,
+                shadowResolution = workspace.settings.graphics.shadowResolution,
             )
             renderer3D.lastDrawCalls
         }
@@ -343,6 +344,7 @@ class SuraGdxApplication(
             physicsBodies3D = physics3D.bodyCount,
             activeLights = renderer3D.activeLightCount,
             culledObjects = renderer3D.culledInstanceCount,
+            triangleCount = renderer3D.lastTriangleCount,
             usedMemoryMb = usedMb,
             loadedTextures = assetCache.getLoadedTextureCount(),
             textureMemoryKb = assetCache.getEstimatedTextureMemoryKb(),
@@ -516,6 +518,17 @@ class SuraGdxApplication(
         importSettingsRoot = null
         importSettingsStore = null
         invalidateTextureCache(null)
+    }
+
+    /** Reloads a GLB after the material editor saved overrides (keeps the scene intact). */
+    fun reloadGlbModel(relativePath: String) {
+        if (!created) return
+        Gdx.app?.postRunnable {
+            if (!created) return@postRunnable
+            assetCache.reloadGlb(relativePath)
+            renderer3D.invalidateModel(relativePath)
+            renderer3D.clearBoundsCache()
+        }
     }
 
     fun invalidateModelCache(relativePath: String) {

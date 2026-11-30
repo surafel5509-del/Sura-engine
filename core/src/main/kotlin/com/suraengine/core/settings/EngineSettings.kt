@@ -43,6 +43,11 @@ data class GraphicsSettings(
     var drawDistance: Float = 260f,
     var shadowDistance: Float = 96f,
     var maxTextureSize: Int = 2048,
+    // ---- v4.1 quality tiers ----
+    var preset: String = "HIGH",
+    var shadowResolution: Int = 1024,
+    var renderScale: Float = 1f,
+    var lodBias: Float = 1f,
 )
 
 data class InputSettings(
@@ -141,7 +146,11 @@ object EngineSettingsSerializer {
                     .put("frustumCulling", settings.graphics.frustumCulling)
                     .put("drawDistance", settings.graphics.drawDistance)
                     .put("shadowDistance", settings.graphics.shadowDistance)
-                    .put("maxTextureSize", settings.graphics.maxTextureSize),
+                    .put("maxTextureSize", settings.graphics.maxTextureSize)
+                    .put("preset", settings.graphics.preset)
+                    .put("shadowResolution", settings.graphics.shadowResolution)
+                    .put("renderScale", settings.graphics.renderScale.toDouble())
+                    .put("lodBias", settings.graphics.lodBias.toDouble()),
             )
             .put(
                 "input",
@@ -221,6 +230,10 @@ object EngineSettingsSerializer {
             s.graphics.drawDistance = g.float("drawDistance", s.graphics.drawDistance).coerceIn(40f, 4000f)
             s.graphics.shadowDistance = g.float("shadowDistance", s.graphics.shadowDistance).coerceIn(10f, 600f)
             s.graphics.maxTextureSize = g.int("maxTextureSize", s.graphics.maxTextureSize).coerceIn(256, 4096)
+            s.graphics.preset = g.string("preset", s.graphics.preset)
+            s.graphics.shadowResolution = g.int("shadowResolution", s.graphics.shadowResolution).coerceIn(256, 4096)
+            s.graphics.renderScale = g.float("renderScale", s.graphics.renderScale).coerceIn(0.5f, 1f)
+            s.graphics.lodBias = g.float("lodBias", s.graphics.lodBias).coerceIn(0.5f, 3f)
         }
         root.obj("input")?.let { i ->
             s.input.touchGizmoHitRadiusDp = i.int("touchGizmoHitRadiusDp", s.input.touchGizmoHitRadiusDp)
@@ -251,4 +264,64 @@ object EngineSettingsSerializer {
         }
         return s
     }
+}
+
+/**
+ * Unity-style graphics tiers. `applyPreset` only touches knobs the renderer actually honours
+ * (MSAA at surface creation, shadow-map size, draw/shadow distance, texture budget, culling),
+ * so the presets cannot promise effects the pipeline does not implement.
+ */
+enum class GraphicsPreset(val displayName: String) {
+    LOW("Low"),
+    MEDIUM("Medium"),
+    HIGH("High"),
+    ULTRA("Ultra"),
+    CUSTOM("Custom"),
+}
+
+fun GraphicsSettings.applyPreset(preset: GraphicsPreset): GraphicsSettings = apply {
+    when (preset) {
+        GraphicsPreset.LOW -> {
+            msaaSamples = 0
+            drawDistance = 140f
+            shadowDistance = 48f
+            maxTextureSize = 1024
+            shadowResolution = 512
+            frustumCulling = true
+            renderScale = 0.75f
+            lodBias = 1.6f
+        }
+        GraphicsPreset.MEDIUM -> {
+            msaaSamples = 0
+            drawDistance = 200f
+            shadowDistance = 72f
+            maxTextureSize = 2048
+            shadowResolution = 1024
+            frustumCulling = true
+            renderScale = 0.9f
+            lodBias = 1.3f
+        }
+        GraphicsPreset.HIGH -> {
+            msaaSamples = 2
+            drawDistance = 300f
+            shadowDistance = 110f
+            maxTextureSize = 2048
+            shadowResolution = 1024
+            frustumCulling = true
+            renderScale = 1f
+            lodBias = 1f
+        }
+        GraphicsPreset.ULTRA -> {
+            msaaSamples = 4
+            drawDistance = 420f
+            shadowDistance = 180f
+            maxTextureSize = 4096
+            shadowResolution = 2048
+            frustumCulling = true
+            renderScale = 1f
+            lodBias = 0.8f
+        }
+        GraphicsPreset.CUSTOM -> Unit
+    }
+    this.preset = preset.name
 }

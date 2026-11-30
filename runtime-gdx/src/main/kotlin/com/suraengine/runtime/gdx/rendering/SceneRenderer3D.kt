@@ -40,7 +40,9 @@ import com.suraengine.core.scene.Scene
 import com.suraengine.editor.viewport.GizmoAxis
 import com.suraengine.editor.viewport.ToolMode
 import com.suraengine.editor.viewport.ViewportShadingMode
+import com.suraengine.runtime.gdx.assets.CpuSkinner
 import com.suraengine.runtime.gdx.assets.GdxAssetCache
+import com.suraengine.runtime.gdx.assets.GlbAnimationPlayer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -66,13 +68,15 @@ class SceneRenderer3D(
     private val shapes = ShapeRenderer()
     private val environment = Environment()
 
-    private val shadowLight: DirectionalShadowLight?
+    private var shadowLight: DirectionalShadowLight? = null
     private var shadowSupported = false
 
     private data class CachedInstance(
         val key: String,
         val instance: ModelInstance,
         val animController: AnimationController?,
+        val glbPlayer: GlbAnimationPlayer? = null,
+        val glbSkinner: CpuSkinner? = null,
     )
 
     private val instanceCache = LinkedHashMap<String, CachedInstance>()
@@ -108,6 +112,31 @@ class SceneRenderer3D(
     /** Objects actually submitted to the 3D batch this frame. */
     var renderedInstanceCount: Int = 0
         private set
+
+    /** Triangles submitted this frame (profiler). */
+    var lastTriangleCount: Int = 0
+        private set
+
+    /** Shadow map edge size currently bound (256..4096). */
+    var shadowMapResolution: Int = 1024
+        private set
+
+    /**
+     * Rebuilds the directional shadow map at a new resolution. Called from the graphics preset and
+     * the Settings dialog; a no-op when the GPU cannot do shadow mapping at all.
+     */
+    fun setShadowResolution(resolution: Int) {
+        val size = resolution.coerceIn(256, 4096)
+        if (size == shadowMapResolution && shadowLight != null) return
+        shadowMapResolution = size
+        if (!shadowSupported) return
+        runCatching {
+            shadowLight?.dispose()
+            val light = DirectionalShadowLight(size, size, 70f, 70f, 1f, 220f)
+            shadowLight = light
+            environment.shadowMap = light
+        }.onFailure { shadowSupported = false }
+    }
 
     /** Drops cached local bounds after a model is edited / reloaded (3D Model Editor writes). */
     fun clearBoundsCache() = modelBoundsCache.clear()
@@ -147,10 +176,13 @@ class SceneRenderer3D(
         frustumCulling: Boolean = true,
         drawDistance: Float = 260f,
         shadowDistance: Float = 96f,
+        shadowResolution: Int = 0,
     ) {
         lastDrawCalls = 0
         culledInstanceCount = 0
         renderedInstanceCount = 0
+        lastTriangleCount = 0
+        if (shadowResolution > 0) setShadowResolution(shadowResolution)
         currentScene = scene
         cameraPosition = camera.position
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
@@ -239,10 +271,12 @@ class SceneRenderer3D(
             val modelKey = if (usesCustomModel) "model:${mesh.modelAssetPath}" else "prim:${mesh.primitiveType.name}"
 
             val cached = instanceCache[go.id]?.takeIf { it.key == modelKey } ?: run {
-                val model = if (usesCustomModel) {
-                    assetCache.getModel(mesh.modelAssetPath) ?: assetCache.getPrimitiveModel(PrimitiveMeshType.BOX)
-                } else {
-                    assetCache.getPrimitiveModel(mesh.primitiveType)
+                // GLB models are built by the native importer and carry their own clip player/skinner.
+                val glb = if (usesCustomModel) assetCache.getGlbModel(mesh.modelAssetPath) else null
+                val model = when {
+                    glb != null -> glb.model
+                    usesCustomModel -> assetCache.getModel(mesh.modelAssetPath) ?: assetCache.getPrimitiveModel(PrimitiveMeshType.BOX)
+                    else -> assetCache.getPrimitiveModel(mesh.primitiveType)
                 }
                 val inst = ModelInstance(model)
                 val anim = if (inst.animations.size > 0) {
@@ -253,7 +287,15 @@ class SceneRenderer3D(
                 } else {
                     null
                 }
-                CachedInstance(modelKey, inst, anim).also { instanceCache[go.id] = it }
+                val glbPlayer = glb?.takeIf { it.asset.animations.isNotEmpty() }?.let { built ->
+                    GlbAnimationPlayer(built).apply {
+                        val requested = mesh.animationName.takeIf { it.isNotBlank() }
+                        if (requested != null) play(requested) else play(0)
+                        loop = true
+                    }
+                }
+                val glbSkinner = glb?.takeIf { it.skinned.isNotEmpty() }?.let { CpuSkinner(it) }
+                CachedInstance(modelKey, inst, anim, glbPlayer, glbSkinner).also { instanceCache[go.id] = it }
             }
 
             val wt = scene.getWorldTransform(go.id)
@@ -290,16 +332,25 @@ class SceneRenderer3D(
                 }
             }
             renderedInstanceCount++
+            lastTriangleCount += triangleCountOf(cached.instance)
 
             applyMaterial(cached.instance, mesh, shadingMode, wt.position)
 
             if (mode == EngineMode.PLAY) {
                 cached.animController?.update(deltaSeconds)
             }
+            // glTF clips + CPU skinning run in edit and play mode so the viewport previews the rig.
+            cached.glbPlayer?.let { player ->
+                player.update(deltaSeconds, cached.instance)
+                cached.glbSkinner?.update(cached.instance)
+            }
 
             out[go.id] = cached.instance to mesh
         }
     }
+
+    private fun triangleCountOf(instance: ModelInstance): Int =
+        runCatching { instance.model.meshes.sumOf { it.meshPart.size } / 3 }.getOrDefault(0)
 
     /** 0 = crisp, 1 = fully swallowed by fog. */
     private fun fogFactor(scene: Scene, worldPos: Vec3): Float {
@@ -814,7 +865,10 @@ class SceneRenderer3D(
     /** Hot-reloads an edited 3D model (.obj) after the Model Editor saves. */
     fun invalidateModel(relativePath: String) {
         assetCache.invalidateModel(relativePath)
-        instanceCache.keys.filter { it == "model:$relativePath" }.forEach { instanceCache.remove(it) }
+        instanceCache.entries.filter { it.value.key == "model:$relativePath" }
+            .map { it.key }
+            .forEach { instanceCache.remove(it) }
+        modelBoundsCache.clear()
     }
 
     /** Drops every cached 3D instance (used after bulk asset regeneration). */

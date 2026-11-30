@@ -21,6 +21,12 @@ import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.UBJsonReader
 import com.suraengine.core.components.PrimitiveMeshType
 import com.suraengine.core.assets.TextureImportSettings
+import com.suraengine.core.assets.gltf.GlbAsset
+import com.suraengine.core.assets.gltf.GlbImportManifest
+import com.suraengine.core.assets.gltf.GlbManifestStore
+import com.suraengine.core.assets.gltf.GlbReader
+import com.suraengine.core.assets.gltf.GlbTextureRef
+import com.suraengine.core.assets.gltf.GlbFormatException
 import com.suraengine.core.models.ProceduralMesh3D
 import com.suraengine.core.components.TextureFilterMode
 import com.suraengine.core.components.TextureWrapMode
@@ -44,6 +50,9 @@ class GdxAssetCache : Disposable {
     private val textures = LinkedHashMap<String, CachedTexture>()
     private val atlases = LinkedHashMap<String, TextureAtlas>()
     private val models = LinkedHashMap<String, Model>()
+    private val glbModels = LinkedHashMap<String, GlbModelBuilder.BuiltGlbModel>()
+    private val glbAssets = LinkedHashMap<String, GlbAsset>()
+    private var manifestStore: GlbManifestStore? = null
     private val primitiveModels = LinkedHashMap<PrimitiveMeshType, Model>()
     private val fonts = LinkedHashMap<String, BitmapFont>()
 
@@ -59,6 +68,9 @@ class GdxAssetCache : Disposable {
         if (projectRoot != root) {
             clearProjectResources()
             projectRoot = root
+            manifestStore = root?.let { GlbManifestStore(it) }
+        } else if (manifestStore == null) {
+            manifestStore = root?.let { GlbManifestStore(it) }
         }
     }
 
@@ -247,9 +259,16 @@ class GdxAssetCache : Disposable {
         if (relativePath.isBlank()) {
             models.values.forEach { runCatching { it.dispose() } }
             models.clear()
+            glbModels.values.forEach { runCatching { it.model.dispose() } }
+            glbModels.clear()
+            glbAssets.clear()
+            manifestStore?.invalidate()
             return
         }
         models.remove(relativePath)?.let { runCatching { it.dispose() } }
+        glbModels.remove(relativePath)?.let { runCatching { it.model.dispose() } }
+        glbAssets.remove(relativePath)
+        manifestStore?.invalidate(relativePath)
     }
 
     fun getAtlas(relativePath: String): TextureAtlas? {
@@ -313,8 +332,11 @@ class GdxAssetCache : Disposable {
     fun getModel(relativePath: String): Model? {
         if (relativePath.isBlank()) return null
         models[relativePath]?.let { return it }
-        val handle = resolveFileHandle(relativePath) ?: return null
         val lower = relativePath.lowercase()
+        if (lower.endsWith(".glb") || lower.endsWith(".gltf")) {
+            return getGlbModel(relativePath)?.model
+        }
+        val handle = resolveFileHandle(relativePath) ?: return null
         val loaded = runCatching {
             when {
                 lower.endsWith(".obj") -> objLoader.loadModel(handle)
@@ -325,6 +347,74 @@ class GdxAssetCache : Disposable {
         }.getOrNull()
         if (loaded != null) models[relativePath] = loaded
         return loaded
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // GLB / glTF 2.0 (SURA STUDIO v4.1 native importer)
+    // -----------------------------------------------------------------------------------------
+
+    /** Parsed GLB data (geometry, materials, skins, clips) cached per model path. */
+    fun getGlbAsset(relativePath: String): GlbAsset? {
+        glbAssets[relativePath]?.let { return it }
+        val handle = resolveFileHandle(relativePath) ?: return null
+        return runCatching {
+            GlbReader.read(handle.readBytes(), relativePath).also { glbAssets[relativePath] = it }
+        }.getOrNull()
+    }
+
+    /** Editable material manifest written by `GlbImporter` next to the model. */
+    fun getGlbManifest(relativePath: String): GlbImportManifest? =
+        manifestStore?.load(relativePath)
+
+    fun saveGlbManifest(relativePath: String, manifest: GlbImportManifest): Boolean {
+        val store = manifestStore ?: return false
+        val saved = store.save(relativePath, manifest)
+        if (saved) reloadGlb(relativePath)
+        return saved
+    }
+
+    /** Builds (and caches) the real libGDX model for a GLB asset with its material overrides. */
+    fun getGlbModel(relativePath: String): GlbModelBuilder.BuiltGlbModel? {
+        glbModels[relativePath]?.let { return it }
+        val asset = getGlbAsset(relativePath) ?: return null
+        val manifest = getGlbManifest(relativePath)
+        val built = runCatching {
+            GlbModelBuilder.build(
+                asset = asset,
+                manifest = manifest,
+                textures = object : GlbModelBuilder.TextureResolver {
+                    override fun forRef(ref: GlbTextureRef?): Texture? {
+                        val imageIndex = ref?.imageIndex ?: return null
+                        val path = manifest?.imageFiles?.get(imageIndex) ?: return null
+                        val filter = when {
+                            ref.sampler.minFilter >= 9984 -> TextureFilterMode.MIPMAP_LINEAR
+                            ref.sampler.magFilter == 9729 -> TextureFilterMode.LINEAR
+                            else -> TextureFilterMode.NEAREST
+                        }
+                        val wrap = when (ref.sampler.wrapS) {
+                            10497 -> TextureWrapMode.REPEAT
+                            33648 -> TextureWrapMode.MIRRORED_REPEAT
+                            else -> TextureWrapMode.CLAMP
+                        }
+                        return getTexture(path, filter, wrap)
+                    }
+
+                    override fun forPath(projectRelativePath: String?): Texture? =
+                        if (projectRelativePath.isNullOrBlank()) null else getTexture(projectRelativePath)
+                },
+            )
+        }.getOrNull() ?: return null
+        glbModels[relativePath] = built
+        models[relativePath] = built.model
+        return built
+    }
+
+    /** Drops a GLB model so material edits / re-imports show up immediately. */
+    fun reloadGlb(relativePath: String) {
+        glbModels.remove(relativePath)?.let { runCatching { it.model.dispose() } }
+        glbAssets.remove(relativePath)
+        models.remove(relativePath)
+        manifestStore?.invalidate(relativePath)
     }
 
     /**
@@ -363,6 +453,10 @@ class GdxAssetCache : Disposable {
         atlases.clear()
         models.values.forEach { it.dispose() }
         models.clear()
+        glbModels.values.forEach { runCatching { it.model.dispose() } }
+        glbModels.clear()
+        glbAssets.clear()
+        manifestStore?.invalidate()
         fonts.values.forEach { it.dispose() }
         fonts.clear()
     }

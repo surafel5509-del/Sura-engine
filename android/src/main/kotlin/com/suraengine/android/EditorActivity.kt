@@ -22,6 +22,7 @@ import com.badlogic.gdx.backends.android.AndroidFragmentApplication
 import com.suraengine.android.storage.SafAssetImporter
 import com.suraengine.android.ui.*
 import com.suraengine.core.animation.AnimationAuthoring
+import com.suraengine.core.assets.gltf.GlbSeverity
 import com.suraengine.core.animation.TrackTargetProperty
 import com.suraengine.core.assets.AssetCategory
 import com.suraengine.core.assets.AssetMetadata
@@ -33,6 +34,8 @@ import com.suraengine.core.math.Vec3
 import com.suraengine.core.project.ProjectTemplate
 import com.suraengine.core.scripting.ScriptTemplates
 import com.suraengine.core.settings.EngineSettings
+import com.suraengine.core.settings.GraphicsPreset
+import com.suraengine.core.settings.applyPreset
 import com.suraengine.editor.console.LogCategory
 import com.suraengine.editor.viewport.CameraPreset3D
 import com.suraengine.editor.viewport.ToolMode
@@ -100,6 +103,41 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 workspace.console.error(LogCategory.ASSETS, "Failed to read selected file from SAF.")
             }
         }
+    }
+
+    /** SURA STUDIO v4.1: native GLB import (SAF picker → validate → preview → project import). */
+    private val safImportGlbLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val project = workspace.activeProject
+        if (uri == null || project == null) return@registerForActivityResult
+        val name = SafAssetImporter.queryDisplayName(this, uri) ?: "model.glb"
+        val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (bytes == null || bytes.isEmpty()) {
+            workspace.console.error(LogCategory.ASSETS, "Could not read '$name' from storage.")
+            return@registerForActivityResult
+        }
+        GlbImportDialogFragment().apply {
+            fileName = name
+            this.bytes = bytes
+            projectRoot = project.rootDir
+            onImported = { result ->
+                workspace.assetDatabase?.refresh()
+                refreshAssetsUi()
+                TextureThumbnailCache.clear()
+                viewportFragment?.gdxApp?.invalidateModelCache(result.modelRelativePath)
+                val header = if (result.hasErrors) "Imported with errors" else "Imported GLB"
+                workspace.console.success(
+                    LogCategory.ASSETS,
+                    "$header: ${result.asset.name} · ${result.asset.meshCount} meshes · ${result.asset.materialCount} materials · ${result.asset.boneCount} bones · ${result.asset.animationCount} clips → ${result.modelRelativePath}",
+                )
+                result.diagnostics.take(6).forEach { diagnostic ->
+                    when (diagnostic.severity) {
+                        GlbSeverity.ERROR -> workspace.console.error(LogCategory.ASSETS, diagnostic.format())
+                        GlbSeverity.WARNING -> workspace.console.warn(LogCategory.ASSETS, diagnostic.format())
+                        GlbSeverity.INFO -> workspace.console.info(LogCategory.ASSETS, diagnostic.format())
+                    }
+                }
+            }
+        }.show(supportFragmentManager, "glb_import")
     }
 
     private val safBackupZipLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
@@ -284,6 +322,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 5, 4, "Engine & Project Settings...")
                 menu.add(0, 6, 5, getString(R.string.demo_deadzone))
                 menu.add(0, 7, 6, getString(R.string.demo_apexdrift))
+                menu.add(0, 8, 7, "Import GLB Model (glTF 2.0)...")
+                menu.add(0, 9, 8, "Graphics Preset: ${workspace.settings.graphics.preset}")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openProjectHub()
@@ -293,6 +333,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         5 -> SettingsDialogFragment().show(supportFragmentManager, "settings")
                         6 -> launchDemo(ProjectTemplate.ZOMBIE_SHOOTER_2D, "DeadZone2D")
                         7 -> launchDemo(ProjectTemplate.CAR_RACING_3D, "ApexDrift3D")
+                        8 -> safImportGlbLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "model/gltf+json", "*/*"))
+                        9 -> cycleGraphicsPreset()
                     }
                     true
                 }
@@ -1166,12 +1208,13 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         txtViewportFps.text = "${stats.fps} FPS · $dim · $viewLabel"
 
         txtDebugTelemetry.text = String.format(
-            "FPS: %d | %.1f ms | Objs: %d | Draws: %d | Culled: %d\nTex: %d (%d KB) | Box2D: %d | Heap: %.1f MB",
+            "FPS: %d | %.1f ms | Objs: %d | Draws: %d | Culled: %d | Tris: %d\nTex: %d (%d KB) | Box2D: %d | Heap: %.1f MB",
             stats.fps,
             stats.frameTimeMs,
             stats.entityCount,
             stats.drawCalls,
             stats.culledObjects,
+            stats.triangleCount,
             stats.loadedTextures,
             stats.textureMemoryKb,
             stats.physicsBodies2D,
@@ -1220,6 +1263,22 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
             tv.setBackgroundResource(if (t == tab) R.drawable.bg_tab_active else R.drawable.bg_tab_inactive)
             tv.setTextColor(if (t == tab) Color.WHITE else Color.parseColor("#99A6BA"))
         }
+    }
+
+    /** Cycles LOW → MEDIUM → HIGH → ULTRA → CUSTOM and applies only knobs the renderer honours. */
+    private fun cycleGraphicsPreset() {
+        val presets = listOf(GraphicsPreset.LOW, GraphicsPreset.MEDIUM, GraphicsPreset.HIGH, GraphicsPreset.ULTRA)
+        val current = runCatching { GraphicsPreset.valueOf(workspace.settings.graphics.preset) }.getOrDefault(GraphicsPreset.HIGH)
+        val next = presets[(presets.indexOf(current).coerceAtLeast(0) + 1) % presets.size]
+        workspace.settings.graphics.applyPreset(next)
+        app.saveSettings()
+        workspace.console.info(
+            LogCategory.ENGINE,
+            "Graphics preset → ${next.displayName}: MSAA ${workspace.settings.graphics.msaaSamples}x, " +
+                "draw ${workspace.settings.graphics.drawDistance.toInt()}m, shadows ${workspace.settings.graphics.shadowDistance.toInt()}m @ ${workspace.settings.graphics.shadowResolution}px, " +
+                "textures ≤ ${workspace.settings.graphics.maxTextureSize}px. MSAA changes apply on next launch.",
+        )
+        refreshToolbarHighlights()
     }
 
     /** Refreshes the Animator header readout: playhead, clip length and total keyframes. */
@@ -1305,12 +1364,14 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
 
     private fun showAssetContextMenu(anchor: View, asset: AssetMetadata) {
         val isTexture = asset.category == AssetCategory.TEXTURES || asset.category == AssetCategory.SPRITES
+        val isGlb = asset.relativePath.endsWith(".glb", true) || asset.relativePath.endsWith(".gltf", true)
         PopupMenu(this, anchor).apply {
             menu.add(0, 1, 0, "Open / Spawn into Scene")
             menu.add(0, 2, 1, "Rename...")
             menu.add(0, 3, 2, "Metadata Info")
             menu.add(0, 4, 3, "Delete")
             if (isTexture) menu.add(0, 5, 4, "Import Settings…")
+            if (isGlb) menu.add(0, 6, 5, "Edit Model Materials…")
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> handleOpenAsset(asset)
@@ -1339,6 +1400,17 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                             )
                             .setPositiveButton("OK", null)
                             .show()
+                    }
+                    6 -> {
+                        GlbMaterialEditorDialogFragment().apply {
+                            modelRelativePath = asset.relativePath
+                            projectRoot = workspace.activeProject?.rootDir
+                            onLiveChanged = { path -> viewportFragment?.gdxApp?.reloadGlbModel(path) }
+                            onClosed = {
+                                workspace.assetDatabase?.refresh()
+                                refreshAssetsUi()
+                            }
+                        }.show(supportFragmentManager, "glb_materials")
                     }
                     5 -> {
                         TextureImportDialogFragment().apply {
