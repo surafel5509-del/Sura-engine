@@ -383,13 +383,14 @@ object GlbReader {
                     error("GLB_BAD_POSITIONS", "Mesh '${meshName.ifBlank { "Mesh_$meshIndex" }}' primitive ${primIndex + 1} has unreadable position data and was skipped.")
                     return@forEachIndexed
                 }
-                val normals = attributes.int("NORMAL", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
-                val tangents = attributes.int("TANGENT", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
-                val uvs = attributes.int("TEXCOORD_0", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
-                val uvs2 = attributes.int("TEXCOORD_1", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
-                val colors = attributes.int("COLOR_0", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
-                val joints = attributes.int("JOINTS_0", -1).takeIf { it >= 0 }?.let { binary.readInts(it) }
-                val weights = attributes.int("WEIGHTS_0", -1).takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                fun attribute(name: String): Int = attributes?.int(name, -1) ?: -1
+                val normals = attribute("NORMAL").takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                val tangents = attribute("TANGENT").takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                val uvs = attribute("TEXCOORD_0").takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                val uvs2 = attribute("TEXCOORD_1").takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                val colors = attribute("COLOR_0").takeIf { it >= 0 }?.let { binary.readFloats(it) }
+                val joints = attribute("JOINTS_0").takeIf { it >= 0 }?.let { binary.readInts(it) }
+                val weights = attribute("WEIGHTS_0").takeIf { it >= 0 }?.let { binary.readFloats(it) }
                 val indicesAccessor = prim.int("indices", -1)
                 val indices = if (indicesAccessor >= 0) {
                     binary.readInts(indicesAccessor) ?: generateIndices(positions.size / 3)
