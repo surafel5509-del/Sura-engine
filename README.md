@@ -57,6 +57,10 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 - Default blue-grey albedo no longer darkens textured primitives (texture × white, Unity semantics), UV tiling from manifests is applied to imported materials, and glTF UVs are V-flipped into OpenGL space.
 - Importing a GLB now also places the model at the world origin so you can see it immediately.
 
+### 5. Terrain & foliage authoring core (v4.1.2 groundwork)
+- `com.suraengine.core.world.TerrainGrid` — square heightfield with bilinear sampling, normals, slope queries, two-layer splat painting, `RAISE` / `LOWER` / `SMOOTH` / `FLATTEN` brushes with smooth falloff, deterministic fractal noise generation and JSON round-trip.
+- `com.suraengine.core.world.FoliageScatter` — seeded, reproducible scatter of prefab paths over a terrain with density, slope/height windows, exclusion volumes, scale/yaw/variant jitter and an instance cap; results serialize to JSON.
+
 ---
 
 ## What’s New in v4.0 — “Unity Mobile”

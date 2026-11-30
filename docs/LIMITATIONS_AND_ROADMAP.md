@@ -42,8 +42,8 @@ Transparency about what was directly compiled and executed during development ve
 3. **Visual Tilemap Palette**: Interactive tile picker overlay inside the Android editor (sprite-sheet slicing already ships as the v3.0 Sprite Sheet Editor).
 4. **2D Shadow-Casting Lighting**: Optional `box2dlights` or FBO shadow pass integrated with `LightComponent`.
 5. **On-Device Profiler Graph**: Frame-time sparkline, GC allocation counter, and Box2D step timing overlay inside the Debug Info bottom tab.
-6. **Terrain Sculpting & Painting**: heightfield grid with brush painting (raise/lower/smooth/flatten), material-layer splatting and a generated runtime terrain mesh.
-7. **Foliage Scattering**: deterministic, seeded scattering of grass/rock/tree prefabs constrained by slope, height, density and exclusion volumes, with distance-based LOD. Both 6 and 7 are designed as `:core` authoring data first (unit-testable JSON), then a viewport brush UI.
+6. **Terrain Sculpting & Painting**: `TerrainGrid` + `TerrainBrush` (raise/lower/smooth/flatten), two-layer splat painting, bilinear height sampling, slope queries and JSON persistence **ship in `:core` today** (`com.suraengine.core.world`), with unit tests. Remaining work: viewport brush UI, terrain mesh generation in `:runtime-gdx` and a height-blend material pass.
+7. **Foliage Scattering**: deterministic, seeded `FoliageScatter` with density, slope/height filters, exclusion volumes, instance caps and JSON output **ships in `:core` today** with unit tests. Remaining work: instanced rendering with distance LOD and an editor scatter panel.
 
 ---
 
