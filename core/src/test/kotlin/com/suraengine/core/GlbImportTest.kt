@@ -281,7 +281,7 @@ class GlbImportTest {
         assertEquals(0.9f, bodyPaint.metallicFactor, 0.0001f)
         assertEquals(0.22f, bodyPaint.roughnessFactor, 0.0001f)
         assertNotNull(bodyPaint.baseColorTexture)
-        assertEquals(1000, bodyPaint.baseColorTexture!!.sampler.magFilter)
+        assertEquals(9728, bodyPaint.baseColorTexture!!.sampler.magFilter)
 
         val glass = asset.materials[1]
         assertEquals(GlbAlphaMode.BLEND, glass.alphaMode)

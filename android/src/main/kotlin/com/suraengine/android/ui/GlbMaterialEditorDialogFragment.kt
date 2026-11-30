@@ -327,7 +327,7 @@ class GlbMaterialEditorDialogFragment : DialogFragment() {
                 setPadding(dp(8), dp(4), dp(8), dp(4))
                 isClickable = true
                 setOnClickListener {
-                    TexturePickerDialogFragment.newInstance(if (path.isBlank()) null else path).apply {
+                    TexturePickerDialogFragment.newInstance(if (path.isBlank()) "" else path).apply {
                         onTextureSelected = { picked ->
                             onPicked(picked)
                         }

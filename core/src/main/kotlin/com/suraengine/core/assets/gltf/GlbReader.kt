@@ -100,9 +100,15 @@ object GlbReader {
 
     private fun parse(jsonText: String, bin: ByteArray, sourceBytes: Int, sourceName: String): GlbAsset {
         val diagnostics = mutableListOf<GlbDiagnostic>()
-        fun info(code: String, msg: String) = diagnostics.add(GlbDiagnostic(GlbSeverity.INFO, code, msg))
-        fun warn(code: String, msg: String) = diagnostics.add(GlbDiagnostic(GlbSeverity.WARNING, code, msg))
-        fun error(code: String, msg: String) = diagnostics.add(GlbDiagnostic(GlbSeverity.ERROR, code, msg))
+        fun info(code: String, msg: String) {
+            diagnostics.add(GlbDiagnostic(GlbSeverity.INFO, code, msg))
+        }
+        fun warn(code: String, msg: String) {
+            diagnostics.add(GlbDiagnostic(GlbSeverity.WARNING, code, msg))
+        }
+        fun error(code: String, msg: String) {
+            diagnostics.add(GlbDiagnostic(GlbSeverity.ERROR, code, msg))
+        }
 
         val root = try {
             JsonCodec.parseObject(jsonText)
