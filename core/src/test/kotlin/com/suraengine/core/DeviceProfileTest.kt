@@ -5,6 +5,7 @@ import com.suraengine.core.settings.DeviceProfile
 import com.suraengine.core.settings.EngineSettings
 import com.suraengine.core.settings.EngineSettingsSerializer
 import com.suraengine.core.settings.GraphicsPreset
+import com.suraengine.core.settings.applyPreset
 import com.suraengine.core.settings.autoTuneGraphics
 import com.suraengine.core.settings.classifyDevice
 import com.suraengine.core.settings.recommendPreset
