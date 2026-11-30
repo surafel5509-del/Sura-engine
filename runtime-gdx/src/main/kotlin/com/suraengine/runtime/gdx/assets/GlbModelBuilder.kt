@@ -145,13 +145,14 @@ object GlbModelBuilder {
             val childNode = byId[childName] ?: continue
             if (childNode.parent == null) parentNode.addChild(childNode)
         }
-        val meshes = model.meshes.map { it.mesh }
+        val parts = collectMeshParts(model)
+        val meshes = parts.map { it.second }
 
         val glbSkinned = pending.mapNotNull { entry ->
             val skin = asset.skins.getOrNull(entry.skinIndex) ?: return@mapNotNull null
             val joints = entry.primitive.joints ?: return@mapNotNull null
             val weights = entry.primitive.weights ?: return@mapNotNull null
-            val mesh = model.meshes.firstOrNull { it.id == entry.partId }?.mesh ?: return@mapNotNull null
+            val mesh = parts.firstOrNull { it.first == entry.partId }?.second ?: return@mapNotNull null
             SkinnedPrimitive(
                 mesh = mesh,
                 layout = entry.layout,
@@ -172,6 +173,19 @@ object GlbModelBuilder {
             nodeNameById = names.toMap(),
             skinned = glbSkinned,
         )
+    }
+
+    /** Walks the finished model's node parts to expose the real Mesh instances (for skinning). */
+    private fun collectMeshParts(model: Model): List<Pair<String, Mesh>> {
+        val out = mutableListOf<Pair<String, Mesh>>()
+        for (i in 0 until model.nodes.size) {
+            val node = model.nodes.get(i)
+            for (p in 0 until node.parts.size) {
+                val part = node.parts.get(p)
+                out.add(part.meshPart.id to part.meshPart.mesh)
+            }
+        }
+        return out
     }
 
     // -----------------------------------------------------------------------------------------
@@ -235,7 +249,36 @@ object GlbModelBuilder {
             VertexAttributes.Usage.TextureCoordinates
 
         val part = builder.part(id, GL20.GL_TRIANGLES, attributeMask.toLong(), material)
-        part.vertex(vertices, 0, vertexCount)
+        var read = 0
+        for (v in 0 until vertexCount) {
+            val x = vertices[read]
+            val y = vertices[read + 1]
+            val z = vertices[read + 2]
+            read += 3
+            var r = 1f
+            var g = 1f
+            var b = 1f
+            var a = 1f
+            if (hasColors) {
+                r = vertices[read]
+                g = vertices[read + 1]
+                b = vertices[read + 2]
+                a = vertices[read + 3]
+                read += 4
+            }
+            val nx = vertices[read]
+            val ny = vertices[read + 1]
+            val nz = vertices[read + 2]
+            read += 3
+            val u = vertices[read]
+            val vv = vertices[read + 1]
+            read += 2
+            if (hasColors) {
+                part.vertex(x, y, z, nx, ny, nz, u, vv, r, g, b, a)
+            } else {
+                part.vertex(x, y, z, nx, ny, nz, u, vv)
+            }
+        }
 
         val indices = primitive.indices
         for (index in indices) {

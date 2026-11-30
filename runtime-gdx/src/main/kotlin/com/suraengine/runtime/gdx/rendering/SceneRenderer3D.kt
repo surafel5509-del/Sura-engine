@@ -349,8 +349,17 @@ class SceneRenderer3D(
         }
     }
 
-    private fun triangleCountOf(instance: ModelInstance): Int =
-        runCatching { instance.model.meshes.sumOf { it.size } / 3 }.getOrDefault(0)
+    private fun triangleCountOf(instance: ModelInstance): Int = runCatching {
+        var indices = 0
+        val nodes = instance.model.nodes
+        for (i in 0 until nodes.size) {
+            val node = nodes.get(i)
+            for (p in 0 until node.parts.size) {
+                indices += node.parts.get(p).meshPart.size
+            }
+        }
+        indices / 3
+    }.getOrDefault(0)
 
     /** 0 = crisp, 1 = fully swallowed by fog. */
     private fun fogFactor(scene: Scene, worldPos: Vec3): Float {
