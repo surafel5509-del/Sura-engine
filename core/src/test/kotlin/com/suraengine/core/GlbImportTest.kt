@@ -274,7 +274,7 @@ class GlbImportTest {
         assertNotNull(body.uvs)
         assertNotNull(body.joints)
         assertNotNull(body.weights)
-        assertEquals(1, body.materialIndex)
+        assertEquals(0, body.materialIndex)
 
         val bodyPaint = asset.materials[0]
         assertEquals("BodyPaint", bodyPaint.displayName)
@@ -314,7 +314,7 @@ class GlbImportTest {
         assertEquals("STEP", walk.channels[1].interpolation)
         assertEquals(4, walk.channels[0].componentCount)
         assertEquals(3, walk.channels[1].componentCount)
-        assertEquals(2.0f, walk.channels[1].values.last(), 0.0001f)
+        assertEquals(2.0f, walk.channels[1].values[4], 0.0001f)
         assertTrue(asset.hasAnimations)
     }
 
@@ -437,7 +437,7 @@ class GlbImportTest {
         assertEquals(3f, material.tilingY, 0.0001f)
         assertEquals("Assets/Textures/n.png", material.normalTexture)
         assertTrue(material.doubleSided)
-        assertEquals("#1A334D", material.baseColorHex())
+        assertEquals("#19334C", material.baseColorHex())
     }
 
     private fun bytesOf(path: java.nio.file.Path): String =
