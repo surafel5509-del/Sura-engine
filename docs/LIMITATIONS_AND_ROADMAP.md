@@ -9,7 +9,7 @@ SURA STUDIO is engineered to avoid fake abstractions or exaggerated claims. This
 | Area | What SURA STUDIO Implements Today | libGDX Boundary / Honest Limitation |
 | :--- | :--- | :--- |
 | **Visual Editor** | Complete native Android Kotlin IDE (`EditorActivity`, Hierarchy, Asset Browser, Inspector, Script Editor, Timeline, Console, Touch Gizmos, Undo/Redo) wrapping `AndroidFragmentApplication`. | libGDX itself provides **no visual editor**; SURA STUDIO provides this layer natively in `:editor` and `:android`. |
-| **3D Rendering (G3D)** | Perspective & orthographic cameras, 8 primitive meshes + OBJ / G3DJ / G3DB loading via `GdxAssetCache`, `ModelBatch` with PBR-*like* material attributes (diffuse/normal maps, metallic, roughness, specular, emissive, opacity, UV tiling & offset), `DirectionalShadowLight` shadow pass (GL3.0 detected at runtime, 70×70 coverage), 40-band procedural sky + sun disc (5 presets), linear distance fog, directional/point/spot lights, `AnimationController` playback, 6 viewport shading modes, 3D selection & gizmos. | libGDX `gdx` G3D remains **forward Blinn-Phong** with a single directional shadow cascade — **not** true PBR/IBL, screen-space or cascaded shadow maps, deferred lighting, SSAO, or native `.gltf`/`.glb` parsing. Physically-based BRDF, image-based lighting and glTF 2.0 require the optional third-party `gdx-gltf` extension; FBX models must be converted via `fbx-conv`. Shadows silently fall back to unshadowed rendering on GLES 2.0-only devices. |
+| **3D Rendering (G3D)** | Perspective & orthographic cameras, 8 primitive meshes + OBJ / G3DJ / G3DB loading via `GdxAssetCache`, `ModelBatch` with PBR-*like* material attributes (diffuse/normal maps, metallic, roughness, specular, emissive, opacity, UV tiling & offset), `DirectionalShadowLight` shadow pass (GL3.0 detected at runtime, 70×70 coverage), 40-band procedural sky + sun disc (5 presets), linear distance fog, directional/point/spot lights, `AnimationController` playback, 6 viewport shading modes, 3D selection & gizmos. | libGDX `gdx` G3D remains **forward Blinn-Phong** with a single directional shadow cascade — **not** true PBR/IBL, screen-space or cascaded shadow maps, deferred lighting, SSAO, and no PBR/IBL. v4.1 adds a **native glTF 2.0 / GLB importer** (`GlbReader`) so no third-party extension is needed for static or skinned glTF content; unsupported glTF extensions (Draco compression, KTX2 textures, meshopt, transmission/volume) are reported as import diagnostics instead of being silently dropped. FBX models must still be converted via `fbx-conv` or Blender → glTF. Shadows silently fall back to unshadowed rendering on GLES 2.0-only devices. |
 | **3D Physics** | v3.0 ships a real rigidbody world: `PhysicsWorld3D` with fixed 60 Hz substeps, gravity + gravity scale, per-body mass/drag/angular drag, axis freeze, Box/Sphere/Capsule/MeshBounds colliders, AABB broadphase + sphere/AABB narrowphase, friction & restitution impulses, trigger events, `isGrounded`, `raycast`, applied impulses/forces, plus `Rigidbody3DComponent` / `Collider3DComponent` authoring and inspector support. | It is a purpose-built arcade-grade solver, not a full dynamics engine: no convex hull/concave triangle-mesh colliders, ragdolls, joints/constraints, continuous collision detection for very fast bodies, or rotation-accurate contact manifolds. Those require libGDX's native **`gdx-bullet`** extension (omitted to keep APK size and native complexity minimal). |
 | **2D Lighting & Particles** | Real sprite batching, tilemaps, parallax layers, Box2D 2D physics + fixtures + debug wireframe renderer, additive 2D light pass (ambient mask, layered glow rings, core bloom), and 2D particle emitter system. | True dynamic 2D raycasted hard shadows require integrating `box2dlights` or a custom shadow-map FBO shader pass. |
 | **Scripting** | Sandboxed Java `SuraBehaviour` syntax validation, security static filter (`ScriptSecurityValidator`), and bounded AST interpreter (`SuraScriptInterpreter`) supporting fields, conditionals, loops, arithmetic, `Math`, and the whitelisted engine API (`transform`, `physics`, `input`, `audio`, `scene`, `debug`). | The in-editor interpreter executes a safe Java gameplay subset — not full `javac` bytecode compilation (generics, lambdas, reflection, or arbitrary Java standard libraries are intentionally blocked for security and Android runtime safety). Exported Android Gradle projects include the script files so full Java/Kotlin code can be compiled natively during Gradle builds. |
@@ -21,7 +21,7 @@ SURA STUDIO is engineered to avoid fake abstractions or exaggerated claims. This
 
 Transparency about what was directly compiled and executed during development versus what requires an online Android SDK environment:
 
-- **Verified green end-to-end on GitHub Actions** — run [`46279590188`](https://github.com/surafel5509-del/Sura-engine/actions/runs/46279590188) at commit `09d458b`
+- **Verified green end-to-end on GitHub Actions** — run [`46480377986`](https://github.com/surafel5509-del/Sura-engine/actions/runs/46480377986) at commit `d8cf895` (v4.1)
   (JVM unit tests → Robolectric SDK 26/28/34 → Android Lint → `:runtime-gdx:compileKotlin` → `:android:assembleDebug` → API 33 KVM emulator launch).
 - **Directly Compiled & Executed (GitHub Actions `android-ci.yml` — JVM test job)**:
   - `:core` — compiled cleanly; unit tests executed and passing, including v3.0 `PhysicsWorld3D` (fall/rest/raycast/grounded), `ProceduralMesh3D` template + OBJ round-trip, 86-asset pack coverage, flagship-template scene/asset integrity, and sky/fog/3D-component serialization suites.
@@ -42,6 +42,8 @@ Transparency about what was directly compiled and executed during development ve
 3. **Visual Tilemap Palette**: Interactive tile picker overlay inside the Android editor (sprite-sheet slicing already ships as the v3.0 Sprite Sheet Editor).
 4. **2D Shadow-Casting Lighting**: Optional `box2dlights` or FBO shadow pass integrated with `LightComponent`.
 5. **On-Device Profiler Graph**: Frame-time sparkline, GC allocation counter, and Box2D step timing overlay inside the Debug Info bottom tab.
+6. **Terrain Sculpting & Painting**: heightfield grid with brush painting (raise/lower/smooth/flatten), material-layer splatting and a generated runtime terrain mesh.
+7. **Foliage Scattering**: deterministic, seeded scattering of grass/rock/tree prefabs constrained by slope, height, density and exclusion volumes, with distance-based LOD. Both 6 and 7 are designed as `:core` authoring data first (unit-testable JSON), then a viewport brush UI.
 
 ---
 
@@ -54,6 +56,23 @@ Transparency about what was directly compiled and executed during development ve
 | Per-asset texture import settings | **Done** — `Assets/ImportSettings.json`, import dialog, hot reload, max-size downsample. |
 | Texture compression baking (ETC2/ASTC) | **Authored, baked at export** — the flag is stored and validated; on-device compression is not performed because libGDX uploads decoded RGBA and toolchains live outside the APK. |
 | 3D transform animation authoring | **Done** — create/key/scrub/save clips, full-pose `Key 3D`, runtime playback via animator ECS. |
-| Skinned mesh / bone animation | **Not yet** — clips animate `TransformComponent` channels (and sprite frames), not skeleton joints. Requires a glTF skinning extension or custom bone upload path. |
+| Skinned mesh / bone animation | **Done for imported glTF** — `GlbAnimator` + `CpuSkinner` evaluate skin joints with inverse-bind matrices on the CPU (40k verts/skin budget). Authored `.suraanim.json` clips still animate `TransformComponent` channels; skeletal clips are read from the GLB itself. |
 | Curve editor (bezier tangents) | **Partial** — `LINEAR` / `STEP` / `EASE_IN_OUT` interpolation only; no tangent handles yet. |
 | Logo + splash | **Done** — vector emblem, `SplashActivity`, `Theme.SuraSplash`, staged reveal. |
+
+---
+
+## 5. v4.1 “Bring Your Own Models” Status
+
+| Capability | State |
+| :--- | :--- |
+| Binary GLB + `.gltf` JSON parsing | **Done** — `GlbReader` (+ `GlbModel`, `GlbImporter`), pure Kotlin, no third-party dependency. |
+| Geometry attributes | **Done** — POSITION / NORMAL / TANGENT / TEXCOORD_0-1 / COLOR_0 / JOINTS_0 / WEIGHTS_0, 8/16/32-bit indices, non-triangle topologies reported as diagnostics. |
+| PBR materials | **Done** — base colour, metallic, roughness, emissive, normal scale, alpha mode/cutoff, double-sided, UV tiling/offset, per-slot textures. |
+| Import diagnostics | **Done** — 20 stable codes, grouped by severity in the import dialog and mirrored into the console. |
+| Material overrides | **Done** — `<model>.suraimport.json` manifest + live material editor; the `.glb` itself is never rewritten. |
+| Skins & animation clips | **Done (CPU)** — inverse-bind matrices, quaternion slerp, LINEAR/STEP/CUBICSPLINE sampled at import time, 40k verts/skin budget, plays in EDIT and PLAY. |
+| GPU skinning (bone matrices in shader) | **Not yet** — the default libGDX shader has no skinning attributes; CPU skinning is used instead, which caps very high-poly rigs. |
+| glTF extensions (Draco / KTX2 / meshopt) | **Not yet** — reported as `GLB_EXTENSION_UNSUPPORTED` diagnostics; re-export without those extensions. |
+| Graphics presets + device auto-tuning | **Done** — `GraphicsPreset` tiers, `DeviceProfiles` classification, `DeviceTuner` first-launch detection, manual choice pins the preset. |
+| Terrain painting / foliage scattering | **Planned** — see roadmap items 6 and 7. |

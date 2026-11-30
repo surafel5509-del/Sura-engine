@@ -48,6 +48,7 @@ data class GraphicsSettings(
     var shadowResolution: Int = 1024,
     var renderScale: Float = 1f,
     var lodBias: Float = 1f,
+    var autoPreset: Boolean = true,
 )
 
 data class InputSettings(
@@ -94,7 +95,7 @@ data class EngineSettings(
 ) {
     companion object {
         const val ENGINE_NAME = "SURA STUDIO"
-        const val ENGINE_VERSION = "4.0.0"
+        const val ENGINE_VERSION = "4.1.0"
         const val RUNTIME_BACKEND = "libGDX 1.13.1 + OpenGL ES 3.0 + Box2D + 3D Physics + G3D Shadows + 3D Audio"
     }
 }
@@ -150,7 +151,8 @@ object EngineSettingsSerializer {
                     .put("preset", settings.graphics.preset)
                     .put("shadowResolution", settings.graphics.shadowResolution)
                     .put("renderScale", settings.graphics.renderScale.toDouble())
-                    .put("lodBias", settings.graphics.lodBias.toDouble()),
+                    .put("lodBias", settings.graphics.lodBias.toDouble())
+                    .put("autoPreset", settings.graphics.autoPreset),
             )
             .put(
                 "input",
@@ -234,6 +236,7 @@ object EngineSettingsSerializer {
             s.graphics.shadowResolution = g.int("shadowResolution", s.graphics.shadowResolution).coerceIn(256, 4096)
             s.graphics.renderScale = g.float("renderScale", s.graphics.renderScale).coerceIn(0.5f, 1f)
             s.graphics.lodBias = g.float("lodBias", s.graphics.lodBias).coerceIn(0.5f, 3f)
+            s.graphics.autoPreset = g.bool("autoPreset", s.graphics.autoPreset)
         }
         root.obj("input")?.let { i ->
             s.input.touchGizmoHitRadiusDp = i.int("touchGizmoHitRadiusDp", s.input.touchGizmoHitRadiusDp)

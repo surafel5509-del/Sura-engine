@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.png" alt="SURA STUDIO" width="168"></p>
 
-# SURA STUDIO v4.0 “Unity Mobile” — A Product-Grade Android 3D Game Engine
+# SURA STUDIO v4.1 “Unity Mobile” — A Product-Grade Android 3D Game Engine
 
 **SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
 
@@ -26,11 +26,29 @@ v4.0 lifts that foundation into a **Unity Mobile** release: a **hardware OpenGL 
 |  [🖼 hero.png]       | [Console] [Animator] [Profiler] [Build] [Files]   | Rigidbody2D/Collider2D |
 |  [🖼 terrain.png]    | [INFO] Ready · 60 FPS Sparkline · Tex VRAM KB     | [  Add Component  +  ] |
 +----------------------+---------------------------------------------------+------------------------+
-| ● Ready · 14 Objects · Selected: Player                        SURA STUDIO v4.0.0 · GLES 3.0 · Build Android |
+| ● Ready · 14 Objects · Selected: Player                        SURA STUDIO v4.1.0 · GLES 3.0 · Build Android |
 +---------------------------------------------------------------------------------------------------+
 ```
 
 Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#383838` panels, `#424242` cards, `#1B1B1B` 1px dividers, `#D6D6D6` primary text, `#9E9E9E` secondary text, `#2E7DF0` active studio blue, `#2C5D87` selected row, `#4CAF50` Play/Ready green, `#E5533D`/`#4CAF50`/`#4A90E2` X/Y/Z axis chips.
+
+---
+
+## What’s New in v4.1 — “Bring Your Own Models”
+
+### 1. Native glTF 2.0 / GLB import (no third-party extension)
+- `GlbReader` (pure Kotlin, `:core`) parses the binary GLB container **and** `.gltf` JSON end-to-end: scenes, node TRS/matrix transforms, meshes with every primitive attribute (POSITION, NORMAL, TANGENT, TEXCOORD_0/1, COLOR_0, JOINTS_0, WEIGHTS_0), indices, PBR metallic-roughness materials, samplers, embedded/external images, skins with inverse bind matrices, and animations with LINEAR / STEP / CUBICSPLINE samplers.
+- Every deviation is reported as a **diagnostic with a stable code** (`GLB_PRIMITIVE_MODE`, `GLB_MORPH_TARGETS`, `GLB_SKIN_NO_IBM`, `GLB_CUBIC_INTERPOLATION`, `GLB_MR_TEXTURE`, `GLB_TRANSMISSION`, …) instead of silently dropping data — the import dialog groups them by severity and the console mirrors them.
+- **Import dialog** (Project ▸ *Import GLB Model (glTF 2.0)…*) shows a live `MeshPreview3DView` of the first primitive, destination folder, texture/skeleton/animation toggles, mip generation and a uniform scale, then writes `Assets/Models/<name>.glb` + `<name>_textures/tex_<n>_<name>.<ext>` + `<name>.suraimport.json`.
+- The source `.glb` is **never rewritten**: all overrides (material colours, metallic/roughness, alpha mode, double-sided, UV tiling, default clip) live in the manifest, so re-import never destroys edits.
+
+### 2. Material editor & CPU skinning
+- Long-press an imported model ▸ *Edit Model Materials…* opens a per-material editor (colour swatches, metallic/roughness/opacity/emissive/normal-strength sliders, alpha mode, double-sided, tiling, texture slot pickers) that writes straight to the manifest and hot-reloads the viewport.
+- `GlbModelBuilder` rebuilds the model through libGDX `ModelBuilder`, applies manifest overrides, and wires `GlbAnimator` + `CpuSkinner` (inverse-bind matrices, quaternion slerp, 40k-vertex budget per skin) so keyframed deformations play in both EDIT and PLAY mode.
+
+### 3. Quality tiers and device auto-tuning
+- `GraphicsPreset` (LOW / MEDIUM / HIGH / ULTRA) drives MSAA, draw distance, shadow distance, max texture size, shadow-map resolution, render scale and LOD bias; Project ▸ *Graphics Preset* cycles it live.
+- `DeviceProfiles` + `DeviceTuner` classify the phone by RAM / cores / GLES version and pick a tier on first launch (`autoPreset`), while any manual preset choice pins the setting. The profiler readout now also reports triangle counts.
 
 ---
 
@@ -56,7 +74,7 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 ### 4. Product identity: logo + splash
 - `SplashActivity` with `Theme.SuraSplash`: graphite radial-gradient backdrop, the studio emblem (`docs/logo.png` → `drawable-nodpi/logo_sura.png`, transparent, 512 px, 147 KB) with tri-axis gizmo ticks, staged fade-and-rise reveal, then a cross-fade into the editor. Tapping skips instantly.
 - Adaptive launcher icon (`mipmap-anydpi-v26/ic_launcher.xml` + `drawable/ic_launcher_foreground.xml`) uses the same emblem on the brand field, so the home screen, splash and editor all read as one product.
-- Whole app rebranded to **SURA STUDIO v4.0** (versionCode 4), and `EngineSettings.ENGINE_NAME` / `ENGINE_VERSION` / `RUNTIME_BACKEND` now report the studio identity and GLES 3.0 backend.
+- Whole app rebranded to **SURA STUDIO v4.0** (versionCode 4; v4.1 bumps to 5 / 4.1.0), and `EngineSettings.ENGINE_NAME` / `ENGINE_VERSION` / `RUNTIME_BACKEND` now report the studio identity and GLES 3.0 backend.
 
 ### 5. Coat of paint
 - Unity-class dark greys across every panel, tab, input and dialog (see the palette above), 1 px hairlines instead of rounded glow cards, and consistent studio chrome.

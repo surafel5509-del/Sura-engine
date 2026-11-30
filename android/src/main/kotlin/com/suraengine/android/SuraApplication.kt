@@ -3,6 +3,7 @@ package com.suraengine.android
 import android.app.Application
 import android.util.Log
 import com.suraengine.ai.assistant.AiAssistantService
+import com.suraengine.android.platform.DeviceTuner
 import com.suraengine.android.platform.SecureCredentialStore
 import com.suraengine.build.BuildPipelineManager
 import com.suraengine.core.engine.SuraServiceContainer
@@ -53,6 +54,15 @@ class SuraApplication : Application() {
 
         settings = loadSettings()
         settings.storage.workspaceRootPath = workspaceRoot.toAbsolutePath().toString()
+
+        // Device-class auto tuning: only runs while the user has not pinned a preset by hand.
+        runCatching {
+            val applied = DeviceTuner.applyAutoPresetIfEnabled(this, settings)
+            if (applied != null) {
+                Log.i(TAG, "Auto graphics preset: ${applied.name} (${DeviceTuner.profile(this).summary()})")
+                saveSettings()
+            }
+        }
 
         projectManager = ProjectManager(workspaceRoot)
         workspace = EditorWorkspace(projectManager = projectManager, settings = settings)

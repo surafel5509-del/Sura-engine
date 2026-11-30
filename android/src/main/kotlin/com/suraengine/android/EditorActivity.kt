@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.badlogic.gdx.backends.android.AndroidFragmentApplication
+import com.suraengine.android.platform.DeviceTuner
 import com.suraengine.android.storage.SafAssetImporter
 import com.suraengine.android.ui.*
 import com.suraengine.core.animation.AnimationAuthoring
@@ -323,7 +324,8 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 6, 5, getString(R.string.demo_deadzone))
                 menu.add(0, 7, 6, getString(R.string.demo_apexdrift))
                 menu.add(0, 8, 7, "Import GLB Model (glTF 2.0)...")
-                menu.add(0, 9, 8, "Graphics Preset: ${workspace.settings.graphics.preset}")
+                menu.add(0, 9, 8, "Graphics Preset: ${workspace.settings.graphics.preset}${if (workspace.settings.graphics.autoPreset) " (auto)" else ""}")
+                menu.add(0, 10, 9, "Auto-Tune Graphics For This Device")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openProjectHub()
@@ -335,6 +337,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         7 -> launchDemo(ProjectTemplate.CAR_RACING_3D, "ApexDrift3D")
                         8 -> safImportGlbLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "model/gltf+json", "*/*"))
                         9 -> cycleGraphicsPreset()
+                        10 -> autoTuneGraphicsForDevice()
                     }
                     true
                 }
@@ -1271,12 +1274,26 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         val current = runCatching { GraphicsPreset.valueOf(workspace.settings.graphics.preset) }.getOrDefault(GraphicsPreset.HIGH)
         val next = presets[(presets.indexOf(current).coerceAtLeast(0) + 1) % presets.size]
         workspace.settings.graphics.applyPreset(next)
+        workspace.settings.graphics.autoPreset = false // an explicit choice wins over device tuning
         app.saveSettings()
         workspace.console.info(
             LogCategory.ENGINE,
             "Graphics preset → ${next.displayName}: MSAA ${workspace.settings.graphics.msaaSamples}x, " +
                 "draw ${workspace.settings.graphics.drawDistance.toInt()}m, shadows ${workspace.settings.graphics.shadowDistance.toInt()}m @ ${workspace.settings.graphics.shadowResolution}px, " +
                 "textures ≤ ${workspace.settings.graphics.maxTextureSize}px. MSAA changes apply on next launch.",
+        )
+        refreshToolbarHighlights()
+    }
+
+    /** Re-runs device detection and applies the tier the hardware can actually sustain. */
+    private fun autoTuneGraphicsForDevice() {
+        val (profile, preset) = DeviceTuner.applyNow(this, workspace.settings)
+        app.saveSettings()
+        workspace.console.info(
+            LogCategory.ENGINE,
+            "Auto-tuned for ${profile.summary()} → ${preset.displayName}: MSAA ${workspace.settings.graphics.msaaSamples}x, " +
+                "shadows ${workspace.settings.graphics.shadowResolution}px, render scale ${workspace.settings.graphics.renderScale}. " +
+                "Preset cycling now overrides auto-tuning.",
         )
         refreshToolbarHighlights()
     }

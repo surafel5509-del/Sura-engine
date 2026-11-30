@@ -65,7 +65,7 @@
                 android:layout_marginTop="4dp"
                 android:background="@drawable/bg_secondary_panel"
                 android:padding="6dp"
-                android:text="SURA STUDIO v4.0.0 — Unity-class Android Game Engine (Kotlin + libGDX 1.13.1)\nRenderer: OpenGL ES 3.0 with frustum &amp; distance culling, directional shadows, PBR-style materials\nSystems: 3D physics · 3D spatial audio · Ashley ECS · Box2D · sandboxed scripting\nAuthoring: texture import pipeline · 3D animation clips · model/texture/sprite editors"
+                android:text="SURA STUDIO v4.1.0 — Unity-class Android Game Engine (Kotlin + libGDX 1.13.1)\nRenderer: OpenGL ES 3.0 · quality presets · device auto-tuning · directional shadows\nImport: native glTF 2.0 / GLB (skinning, clips, material overrides)\nSystems: 3D physics · 3D spatial audio · Ashley ECS · Box2D · sandboxed scripting"
                 android:textColor="@color/sura_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
