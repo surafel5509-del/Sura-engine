@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="SURA STUDIO" width="168"></p>
+
 # SURA STUDIO v4.0 “Unity Mobile” — A Product-Grade Android 3D Game Engine
 
 **SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
@@ -52,8 +54,8 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 - Runtime playback stays on the Ashley ECS animator system, so authored clips play in Game mode and in exported builds.
 
 ### 4. Product identity: logo + splash
-- `SplashActivity` with `Theme.SuraSplash`: graphite radial-gradient backdrop, the SURA hexagon/“S” emblem with tri-axis gizmo ticks, staged fade-and-rise reveal, then a cross-fade into the editor. Tapping skips instantly.
-- `logo_sura_mark.xml` is a pure vector (sharp at any density, ~2 KB) used for the splash, and the launcher icon shares the same silhouette.
+- `SplashActivity` with `Theme.SuraSplash`: graphite radial-gradient backdrop, the studio emblem (`docs/logo.png` → `drawable-nodpi/logo_sura.png`, transparent, 512 px, 147 KB) with tri-axis gizmo ticks, staged fade-and-rise reveal, then a cross-fade into the editor. Tapping skips instantly.
+- Adaptive launcher icon (`mipmap-anydpi-v26/ic_launcher.xml` + `drawable/ic_launcher_foreground.xml`) uses the same emblem on the brand field, so the home screen, splash and editor all read as one product.
 - Whole app rebranded to **SURA STUDIO v4.0** (versionCode 4), and `EngineSettings.ENGINE_NAME` / `ENGINE_VERSION` / `RUNTIME_BACKEND` now report the studio identity and GLES 3.0 backend.
 
 ### 5. Coat of paint
