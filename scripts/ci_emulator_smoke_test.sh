@@ -36,9 +36,18 @@ sleep 10
 PID=$(adb shell pidof com.suraengine.android 2>/dev/null | tr -d '\r\n')
 TOP_RESUMED=$(adb shell dumpsys activity activities 2>/dev/null | grep -E "(topResumedActivity|mResumedActivity|ResumedActivity)" | head -n 5)
 CRASH_FILE=$(adb shell run-as com.suraengine.android cat files/last_crash.txt 2>/dev/null || true)
-adb logcat -d > /tmp/full-logcat.txt
+# Scope crash scanning to our own process so unrelated system noise (Play Services native handlers,
+# other apps' UnsatisfiedLinkError logs) can never fail the smoke test.
+if [ -n "$PID" ]; then
+  adb logcat -d "--pid=$PID" > /tmp/full-logcat.txt 2>/dev/null || adb logcat -d > /tmp/full-logcat.txt
+else
+  adb logcat -d > /tmp/full-logcat.txt
+fi
+if [ ! -s /tmp/full-logcat.txt ]; then
+  adb logcat -d | grep -F "com.suraengine" > /tmp/full-logcat.txt || true
+fi
 
-CRASHES=$(grep -E -A 35 "(FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|NoSuchMethodError|InflateException|ClassNotFoundException|GdxRuntimeException|AndroidRuntime: java\.|GdxViewportFragment|SuraEngine)" /tmp/full-logcat.txt | head -n 100)
+CRASHES=$(grep -E -A 35 "(FATAL EXCEPTION|FATAL|Fatal signal|UnsatisfiedLinkError|NoClassDefFoundError|NoSuchMethodError|InflateException|ClassNotFoundException|GdxRuntimeException|libGDX viewport initialization failed|SuraEngine)" /tmp/full-logcat.txt | grep -v "NativeCrashHandlerImpl" | head -n 100)
 GL_LOGS=$(grep -iE "(AndroidGraphics|GL20|libgdx|GLSurfaceView|SuraEngine|GdxViewportFragment)" /tmp/full-logcat.txt | head -n 30)
 
 echo "=== PID AFTER 10s: ${PID} ==="
