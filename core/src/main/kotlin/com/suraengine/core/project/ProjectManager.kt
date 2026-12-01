@@ -1098,8 +1098,10 @@ class ProjectManager(private val workspaceRoot: Path) {
                     ),
                 )
 
-                // The runtime driving system takes over this object in PLAY mode.
-                scene.createObject(
+                // The runtime driving system (DrivingRuntime) takes over this object in PLAY mode.
+                // No Rigidbody3DComponent: the vehicle model owns the transform, so gravity/physics
+                // must not fight it every frame.
+                val playerCar = scene.createObject(
                     name = "PlayerCar",
                     position = Vec3(0f, 0.45f, 0f),
                     components = listOf(
@@ -1111,18 +1113,18 @@ class ProjectManager(private val workspaceRoot: Path) {
                             roughness = 0.28f,
                             specularColor = ColorRgba.fromHex("#E8E8E8"),
                         ),
-                        Rigidbody3DComponent(mass = 1320f),
                     ),
                 )
-                // Simple wheels so the car reads as a car from the chase camera.
+                // Wheels are children of the car, so they follow it in PLAY mode.
                 listOf(
-                    "Wheel_FL" to Vec3(-0.85f, 0.34f, -1.15f),
-                    "Wheel_FR" to Vec3(0.85f, 0.34f, -1.15f),
-                    "Wheel_RL" to Vec3(-0.85f, 0.34f, 1.15f),
-                    "Wheel_RR" to Vec3(0.85f, 0.34f, 1.15f),
+                    "Wheel_FL" to Vec3(-0.85f, -0.12f, -1.15f),
+                    "Wheel_FR" to Vec3(0.85f, -0.12f, -1.15f),
+                    "Wheel_RL" to Vec3(-0.85f, -0.12f, 1.15f),
+                    "Wheel_RR" to Vec3(0.85f, -0.12f, 1.15f),
                 ).forEach { (name, offset) ->
                     scene.createObject(
                         name = name,
+                        parentId = playerCar.id,
                         position = offset,
                         components = listOf(
                             TransformComponent(position = offset, scale = Vec3(0.34f, 0.34f, 0.34f)),
