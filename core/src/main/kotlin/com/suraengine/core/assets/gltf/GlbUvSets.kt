@@ -23,8 +23,20 @@ fun GlbMaterial.requiredUvSet(): Int {
 fun GlbPrimitive.uvFor(material: GlbMaterial?): FloatArray? {
     val wanted = material?.requiredUvSet() ?: 0
     return when {
-        wanted >= 2 -> uvs ?: uvs2
-        wanted == 1 -> uvs2 ?: uvs
-        else -> uvs ?: uvs2
+        wanted >= 2 -> if (uvs.isUsable()) uvs else uvs2
+        wanted == 1 -> if (uvs2.isUsable()) uvs2 else uvs
+        else -> if (uvs.isUsable()) uvs else uvs2
     }
+}
+
+/**
+ * A UV array that is missing (or was declared without a backing bufferView and therefore decoded as
+ * all zeros) must not win over a real channel — sampling it would smear the texture.
+ */
+private fun FloatArray?.isUsable(): Boolean {
+    if (this == null || isEmpty()) return false
+    for (value in this) {
+        if (value != 0f) return true
+    }
+    return false
 }

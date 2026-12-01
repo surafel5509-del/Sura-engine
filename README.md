@@ -57,7 +57,12 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 - Default blue-grey albedo no longer darkens textured primitives (texture × white, Unity semantics), UV tiling from manifests is applied to imported materials, and glTF UVs are V-flipped into OpenGL space.
 - Importing a GLB now also places the model at the world origin so you can see it immediately.
 
-### 5. Terrain & foliage authoring core (v4.1.2 groundwork)
+### 5. Correct glTF UV mapping (v4.1.3)
+- The importer now uploads the **UV channel each material actually references** (`texCoord` → `TEXCOORD_0` / `TEXCOORD_1`) instead of always binding UV0 — the usual reason a hair atlas lands "scattered" or a face texture appears on the back of a head.
+- Removed an incorrect V flip: libGDX uploads pixmap row 0 at `v = 0`, the same top-left origin glTF declares, so UVs are used as authored. Models exported with a bottom-left convention can be corrected with the **UV V-Flip** switch (import dialog or material editor), persisted in the manifest.
+- `KHR_texture_transform` offset/scale is composed with the manifest tiling instead of being dropped, and degenerate (all-zero) UV channels no longer override a valid one.
+
+### 6. Terrain & foliage authoring core (v4.1.2 groundwork)
 - `com.suraengine.core.world.TerrainGrid` — square heightfield with bilinear sampling, normals, slope queries, two-layer splat painting, `RAISE` / `LOWER` / `SMOOTH` / `FLATTEN` brushes with smooth falloff, deterministic fractal noise generation and JSON round-trip.
 - `com.suraengine.core.world.FoliageScatter` — seeded, reproducible scatter of prefab paths over a terrain with density, slope/height windows, exclusion volumes, scale/yaw/variant jitter and an instance cap; results serialize to JSON.
 

@@ -230,6 +230,11 @@ class GlbMaterialEditorDialogFragment : DialogFragment() {
             persist()
             rebuild()
         }
+        option("UV V-Flip (whole model)", if (manifest.flipV) "ON" else "OFF") {
+            manifest.flipV = !manifest.flipV
+            persist()
+            rebuild()
+        }
         option("Tiling X", format(material.tilingX)) {
             material.tilingX = nextTiling(material.tilingX)
             persist()
