@@ -157,6 +157,37 @@ object GlbReader {
         if (scenes.isEmpty()) warn("GLB_NO_SCENES", "No scenes declared; all root nodes will be instanced.")
         if (meshes.isEmpty()) error("GLB_NO_MESHES", "The file contains no mesh geometry.")
 
+        // UV-set sanity check: a material sampling TEXCOORD_1 while the mesh only ships TEXCOORD_0
+        // (or no UVs at all) cannot land its texture correctly — say so instead of guessing.
+        run {
+            var missingUv = 0
+            var usesSecondSet = 0
+            var lostSet = 0
+            for (mesh in meshes) {
+                for (primitive in mesh.primitives) {
+                    val material = materials.getOrNull(primitive.materialIndex)
+                    val wanted = material?.requiredUvSet() ?: 0
+                    if (wanted >= 1) usesSecondSet++
+                    if (wanted >= 1 && primitive.uvs2 == null) {
+                        missingUv++
+                        lostSet++
+                    }
+                    if (primitive.uvs == null && primitive.uvs2 == null) missingUv++
+                }
+            }
+            if (lostSet > 0) {
+                warn(
+                    "GLB_UV_SET_MISSING",
+                    "$lostSet primitive(s) reference TEXCOORD_1 through their materials but only TEXCOORD_0 data exists; UV0 is used as a fallback and the texture placement may be wrong.",
+                )
+            } else if (usesSecondSet > 0) {
+                info("GLB_UV_SET1", "Materials reference TEXCOORD_1; the second UV channel is used for those primitives.")
+            }
+            if (missingUv > 0 && missingUv == lostSet) {
+                warn("GLB_NO_UVS", "$missingUv primitive(s) have no texture coordinates; textures will sample at (0,0).")
+            }
+        }
+
         val name = root.string("sceneName").ifBlank {
             sourceName.substringAfterLast('/').substringBeforeLast('.')
         }
