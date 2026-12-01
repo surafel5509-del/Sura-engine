@@ -320,6 +320,11 @@ class VehicleSimulator(
 ) {
     private var effectiveSpec: VehicleSpec = spec.withUpgrade(upgrade)
     private var shiftTimer = 0f
+
+    init {
+        // A saved tank can never exceed the car's capacity (e.g. after switching vehicles).
+        state.fuelLitres = state.fuelLitres.coerceIn(0f, effectiveSpec.fuelCapacityLitres)
+    }
     private var lateralG = 0f
 
     val maxGear: Int get() = effectiveSpec.gearRatios.size
