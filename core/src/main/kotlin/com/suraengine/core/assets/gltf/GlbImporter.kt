@@ -104,6 +104,12 @@ data class GlbImportOptions(
     var generateMipMaps: Boolean = true,
     var maxTextureSize: Int = 2048,
     var uniformScale: Float = 1f,
+    /**
+     * Some exporters bake textures with a bottom-left UV origin while glTF declares top-left.
+     * libGDX uploads textures top-row-first (like glTF), so this normally stays `false`; flip it
+     * when a model's textures land upside-down / on the wrong side of the mesh.
+     */
+    var flipV: Boolean = false,
 )
 
 /**
@@ -122,6 +128,8 @@ data class GlbImportManifest(
     var uniformScale: Float = 1f,
     var skeletonImported: Boolean = false,
     var animationsImported: Boolean = false,
+    /** UV V-flip applied to every material of this import (see [GlbImportOptions.flipV]). */
+    var flipV: Boolean = false,
     var diagnostics: MutableList<String> = mutableListOf(),
 ) {
     fun material(index: Int): PbrMaterialOverride? = materials[index]
@@ -144,6 +152,7 @@ object GlbImportManifestSerializer {
             .put("uniformScale", manifest.uniformScale.toDouble())
             .put("skeletonImported", manifest.skeletonImported)
             .put("animationsImported", manifest.animationsImported)
+            .put("flipV", manifest.flipV)
 
         val images = JsonValue.JObject()
         manifest.imageFiles.forEach { (index, path) -> images.put(index.toString(), path) }
@@ -201,6 +210,7 @@ object GlbImportManifestSerializer {
             uniformScale = root.float("uniformScale", 1f),
             skeletonImported = root.bool("skeletonImported", false),
             animationsImported = root.bool("animationsImported", false),
+            flipV = root.bool("flipV", false),
         )
         root.obj("images")?.fields?.forEach { (key, value) ->
             val index = key.toIntOrNull() ?: return@forEach
@@ -330,6 +340,7 @@ object GlbImporter {
             modelName = baseName,
             importedAtEpochMs = System.currentTimeMillis(),
             uniformScale = options.uniformScale,
+            flipV = options.flipV,
             skeletonImported = options.importSkeleton && asset.skins.isNotEmpty(),
             animationsImported = options.importAnimations && asset.animations.isNotEmpty(),
             defaultAnimation = asset.animations.firstOrNull()?.name.orEmpty(),

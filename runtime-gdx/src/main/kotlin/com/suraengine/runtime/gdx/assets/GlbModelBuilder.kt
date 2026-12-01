@@ -21,6 +21,7 @@ import com.suraengine.core.assets.gltf.GlbMaterial
 import com.suraengine.core.assets.gltf.GlbPrimitive
 import com.suraengine.core.assets.gltf.GlbTextureRef
 import com.suraengine.core.assets.gltf.PbrMaterialOverride
+import com.suraengine.core.assets.gltf.uvFor
 
 /**
  * Turns a parsed [GlbAsset] into a real libGDX [Model] the existing G3D renderer can draw.
@@ -84,6 +85,7 @@ object GlbModelBuilder {
     ): BuiltGlbModel {
         val builder = ModelBuilder()
         builder.begin()
+        val flipV = manifest?.flipV == true
 
         val materials = asset.materials.map { material -> buildMaterial(material, manifest?.materials?.get(material.index), textures) }
         val fallbackMaterial = Material(ColorAttribute.createDiffuse(Color.WHITE))
@@ -116,7 +118,8 @@ object GlbModelBuilder {
                 if (primitive.positions.size < 9) return@forEachIndexed
                 val material = materials.getOrNull(primitive.materialIndex) ?: fallbackMaterial
                 val partId = "${name}_p$primIndex"
-                val layout = uploadPrimitive(builder, partId, primitive, material) ?: return@forEachIndexed
+                val uvSource = uvSourceFor(primitive, asset.materials.getOrNull(primitive.materialIndex))
+                val layout = uploadPrimitive(builder, partId, primitive, material, uvSource, flipV) ?: return@forEachIndexed
                 pending.add(
                     PendingPrimitive(
                         partId = partId,
@@ -192,11 +195,24 @@ object GlbModelBuilder {
     // Geometry
     // -----------------------------------------------------------------------------------------
 
+    /**
+     * Picks the UV channel the material actually references.
+     *
+     * glTF texture infos carry a `texCoord` index; characters exported from Blender/DCC tools often
+     * put the base colour atlas on TEXCOORD_1 (UV1) and a lightmap/bake on TEXCOORD_0. Sampling the
+     * wrong channel makes the texture look scrambled and mirrored, which is exactly the "hair is
+     * scattered / face is on the back" symptom.
+     */
+    private fun uvSourceFor(primitive: GlbPrimitive, material: GlbMaterial?): FloatArray? =
+        primitive.uvFor(material)
+
     private fun uploadPrimitive(
         builder: ModelBuilder,
         id: String,
         primitive: GlbPrimitive,
         material: Material,
+        uvSource: FloatArray?,
+        flipV: Boolean,
     ): Pair<FloatArray, VertexLayout>? {
         val vertexCount = primitive.vertexCount
         if (vertexCount <= 0) return null
@@ -236,10 +252,12 @@ object GlbModelBuilder {
                 vertices[o++] = 1f
                 vertices[o++] = 0f
             }
-            val uv = primitive.uvs
+            val uv = uvSource
             if (uv != null && uv.size >= (v + 1) * 2) {
                 vertices[o++] = uv[v * 2]
-                vertices[o++] = 1f - uv[v * 2 + 1] // glTF is top-left origin, GL is bottom-left
+                // libGDX uploads pixmap row 0 at v = 0 (same top-left origin as glTF), so UVs are
+                // used as authored unless the import explicitly asked for a flip.
+                vertices[o++] = if (flipV) 1f - uv[v * 2 + 1] else uv[v * 2 + 1]
             }
         }
 
@@ -339,21 +357,24 @@ object GlbModelBuilder {
         val offsetX = override?.offsetX ?: 0f
         val offsetY = override?.offsetY ?: 0f
 
-        val baseTex = textures.forPath(override?.baseColorTexture) ?: textures.forRef(glb.baseColorTexture)
+        val baseRef = glb.baseColorTexture
+        val baseTex = textures.forPath(override?.baseColorTexture) ?: textures.forRef(baseRef)
         baseTex?.let {
             val attribute = TextureAttribute.createDiffuse(it)
-            attribute.offsetU = offsetX
-            attribute.offsetV = offsetY
-            attribute.scaleU = tilingX
-            attribute.scaleV = tilingY
+            // KHR_texture_transform (offset/scale) composes with the user's tiling from the manifest.
+            attribute.offsetU = offsetX + (baseRef?.offsetU ?: 0f)
+            attribute.offsetV = offsetY + (baseRef?.offsetV ?: 0f)
+            attribute.scaleU = tilingX * (baseRef?.scaleU ?: 1f)
+            attribute.scaleV = tilingY * (baseRef?.scaleV ?: 1f)
             material.set(attribute)
         }
-        (textures.forPath(override?.normalTexture) ?: textures.forRef(glb.normalTexture))?.let {
+        val normalRef = glb.normalTexture
+        (textures.forPath(override?.normalTexture) ?: textures.forRef(normalRef))?.let {
             val attribute = TextureAttribute.createNormal(it)
-            attribute.offsetU = offsetX
-            attribute.offsetV = offsetY
-            attribute.scaleU = tilingX
-            attribute.scaleV = tilingY
+            attribute.offsetU = offsetX + (normalRef?.offsetU ?: 0f)
+            attribute.offsetV = offsetY + (normalRef?.offsetV ?: 0f)
+            attribute.scaleU = tilingX * (normalRef?.scaleU ?: 1f)
+            attribute.scaleV = tilingY * (normalRef?.scaleV ?: 1f)
             material.set(attribute)
         }
         (textures.forPath(override?.emissiveTexture) ?: textures.forRef(glb.emissiveTexture))?.let {

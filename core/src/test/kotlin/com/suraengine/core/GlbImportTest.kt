@@ -3,6 +3,11 @@ package com.suraengine.core
 import com.suraengine.core.assets.gltf.GlbFormatException
 import com.suraengine.core.assets.gltf.GlbImportManifest
 import com.suraengine.core.assets.gltf.GlbImportManifestSerializer
+import com.suraengine.core.assets.gltf.GlbMaterial
+import com.suraengine.core.assets.gltf.GlbPrimitive
+import com.suraengine.core.assets.gltf.GlbTextureRef
+import com.suraengine.core.assets.gltf.requiredUvSet
+import com.suraengine.core.assets.gltf.uvFor
 import com.suraengine.core.assets.gltf.GlbImporter
 import com.suraengine.core.assets.gltf.GlbAlphaMode
 import com.suraengine.core.assets.gltf.GlbManifestStore
@@ -28,6 +33,48 @@ import java.nio.file.Files
  * on genuine container/accessor layout rather than mocks.
  */
 class GlbImportTest {
+
+    @Test
+    fun materialsSelectTheUvChannelTheyActuallyReference() {
+        val ref0 = GlbTextureRef(textureIndex = 0, imageIndex = 0)
+        val ref1 = GlbTextureRef(textureIndex = 0, imageIndex = 0, texCoord = 1)
+
+        val uv0Only = GlbMaterial(index = 0, name = "Body", baseColorTexture = ref0)
+        val uv1Base = GlbMaterial(index = 1, name = "Hair", baseColorTexture = ref1)
+        val uv1Normal = GlbMaterial(index = 2, name = "Face", baseColorTexture = ref0, normalTexture = ref1)
+
+        assertEquals(0, uv0Only.requiredUvSet())
+        assertEquals(1, uv1Base.requiredUvSet())
+        assertEquals(1, uv1Normal.requiredUvSet())
+
+        val primitive = GlbPrimitive(
+            positions = FloatArray(9),
+            uvs = FloatArray(6) { 0.25f },
+            uvs2 = FloatArray(6) { 0.75f },
+            indices = intArrayOf(0, 1, 2),
+        )
+        val chosen0 = primitive.uvFor(uv0Only)!!
+        val chosen1 = primitive.uvFor(uv1Base)!!
+        assertEquals(0.25f, chosen0[0], 0.0001f)
+        assertEquals(0.75f, chosen1[0], 0.0001f)
+
+        // A material that wants UV1 but the mesh has none falls back to UV0 instead of blank UVs.
+        val uv0Primitive = GlbPrimitive(
+            positions = FloatArray(9),
+            uvs = FloatArray(6) { 0.5f },
+            indices = intArrayOf(0, 1, 2),
+        )
+        assertEquals(0.5f, uv0Primitive.uvFor(uv1Base)!![0], 0.0001f)
+    }
+
+    @Test
+    fun manifestPersistsUvFlipFlag() {
+        val manifest = GlbImportManifest(modelName = "Hero", flipV = true)
+        val json = GlbImportManifestSerializer.toJson(manifest)
+        assertTrue(json.contains("\"flipV\": true"))
+        val restored = GlbImportManifestSerializer.fromJson(json)
+        assertTrue(restored.flipV)
+    }
 
     private val pngBytes: ByteArray = hexToBytes(
         "89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000A49444154789C6360000002000154A24F9B0000000049454E44AE426082",

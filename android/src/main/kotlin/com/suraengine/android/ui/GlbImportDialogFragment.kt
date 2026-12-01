@@ -246,6 +246,10 @@ class GlbImportDialogFragment : DialogFragment() {
         optionRow("Mip Maps", if (options.generateMipMaps) "ON" else "OFF") {
             options.generateMipMaps = !options.generateMipMaps
         }
+        optionRow("UV V-Flip", if (options.flipV) "ON" else "OFF") {
+            options.flipV = !options.flipV
+            rebuildOptions()
+        }
         optionRow("Uniform Scale", "${options.uniformScale}") {
             val next = (scales.indexOf(options.uniformScale) + 1).mod(scales.size)
             options.uniformScale = scales[next]
