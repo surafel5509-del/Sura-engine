@@ -11,6 +11,7 @@ import com.suraengine.core.math.ColorRgba
 import com.suraengine.core.math.Vec2
 import com.suraengine.core.math.Vec3
 import com.suraengine.core.scene.Scene
+import com.suraengine.core.world.OpenWorldGenerator
 import com.suraengine.core.scripting.ScriptTemplates
 import com.suraengine.core.serialization.JsonCodec
 import com.suraengine.core.serialization.JsonValue
@@ -41,6 +42,11 @@ enum class ProjectTemplate(val displayName: String, val defaultMode: DimensionMo
         "Apex Drift 3D — Car Racing",
         DimensionMode.MODE_3D,
         "Flagship 3D racer: rigidbody GT coupe, chase camera, nitro boost pads, stunt ramp, neon city, spatial engine audio & HUD.",
+    ),
+    OPEN_WORLD_DRIVING(
+        "Crimson Dune — Open World Driving",
+        DimensionMode.MODE_3D,
+        "Open-world driving game: 1.8 km seamless low-poly map (city, villages, highway, forest, desert, beach, bridges, tunnels), realistic vehicle physics, traffic, day/night & weather, missions and garage progression.",
     ),
 }
 
@@ -1062,6 +1068,119 @@ class ProjectManager(private val workspaceRoot: Path) {
                     ),
                 )
             }
+            ProjectTemplate.OPEN_WORLD_DRIVING -> {
+                scene.name = "CrimsonDune"
+                scene.clearColor = ColorRgba.fromHex("#8EB7D8")
+                scene.gravity3D = Vec3(0f, -9.81f, 0f)
+                scene.skyPreset = SkyPreset.SUNNY_DAY
+                scene.fogEnabled = true
+                scene.fogColor = ColorRgba.fromHex("#C7D6E3")
+                scene.fogStart = 220f
+                scene.fogEnd = 900f
+
+                scene.createObject(
+                    name = "Sun",
+                    components = listOf(
+                        LightComponent(
+                            lightType = LightType.DIRECTIONAL,
+                            color = ColorRgba.fromHex("#FFF3DA"),
+                            intensity = 1.25f,
+                            castShadows = true,
+                        ),
+                        TransformComponent(rotationEuler = Vec3(-48f, -32f, 0f)),
+                    ),
+                )
+                scene.createObject(
+                    name = "Drive Camera",
+                    position = Vec3(0f, 6f, 14f),
+                    components = listOf(
+                        CameraComponent(projection = CameraProjection.PERSPECTIVE, fieldOfView = 62f, nearClip = 0.2f, farClip = 1200f),
+                    ),
+                )
+
+                // The runtime driving system takes over this object in PLAY mode.
+                scene.createObject(
+                    name = "PlayerCar",
+                    position = Vec3(0f, 0.45f, 0f),
+                    components = listOf(
+                        TransformComponent(position = Vec3(0f, 0.45f, 0f)),
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            diffuseColor = ColorRgba.fromHex("#E23B32"),
+                            metallic = 0.45f,
+                            roughness = 0.28f,
+                            specularColor = ColorRgba.fromHex("#E8E8E8"),
+                        ),
+                        Rigidbody3DComponent(mass = 1320f),
+                    ),
+                )
+                // Simple wheels so the car reads as a car from the chase camera.
+                listOf(
+                    "Wheel_FL" to Vec3(-0.85f, 0.34f, -1.15f),
+                    "Wheel_FR" to Vec3(0.85f, 0.34f, -1.15f),
+                    "Wheel_RL" to Vec3(-0.85f, 0.34f, 1.15f),
+                    "Wheel_RR" to Vec3(0.85f, 0.34f, 1.15f),
+                ).forEach { (name, offset) ->
+                    scene.createObject(
+                        name = name,
+                        position = offset,
+                        components = listOf(
+                            TransformComponent(position = offset, scale = Vec3(0.34f, 0.34f, 0.34f)),
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.CYLINDER,
+                                diffuseColor = ColorRgba.fromHex("#1B1B1B"),
+                                roughness = 0.85f,
+                            ),
+                        ),
+                    )
+                }
+
+                // Generated low-poly world: city, villages, highway, forest, desert, beach, props.
+                for (prop in OpenWorldGenerator.generate(seed = 2026)) {
+                    scene.createObject(
+                        name = prop.name,
+                        position = prop.position,
+                        components = listOf(
+                            TransformComponent(
+                                position = prop.position,
+                                rotationEuler = Vec3(0f, prop.rotationYDegrees, 0f),
+                                scale = prop.scale,
+                            ),
+                            MeshRendererComponent(
+                                primitiveType = runCatching { PrimitiveMeshType.valueOf(prop.primitive) }
+                                    .getOrDefault(PrimitiveMeshType.BOX),
+                                diffuseColor = ColorRgba.fromHex(prop.colorHex),
+                                roughness = if (prop.tags.contains("road")) 0.92f else 0.62f,
+                                metallic = if (prop.tags.contains("water")) 0.1f else 0.05f,
+                            ),
+                        ),
+                    )
+                    val accent = prop.accentPrimitive
+                    val accentScale = prop.accentScale
+                    if (accent != null && accentScale != null) {
+                        val offset = prop.accentOffset ?: Vec3.ZERO
+                        val accentPos = Vec3(
+                            prop.position.x + offset.x,
+                            prop.position.y + offset.y,
+                            prop.position.z + offset.z,
+                        )
+                        scene.createObject(
+                            name = "${prop.name}_Top",
+                            position = accentPos,
+                            components = listOf(
+                                TransformComponent(position = accentPos, scale = accentScale),
+                                MeshRendererComponent(
+                                    primitiveType = runCatching { PrimitiveMeshType.valueOf(accent) }
+                                        .getOrDefault(PrimitiveMeshType.BOX),
+                                    diffuseColor = ColorRgba.fromHex(prop.accentColorHex ?: "#FFFFFF"),
+                                    roughness = 0.7f,
+                                ),
+                            ),
+                        )
+                    }
+                }
+            }
+
             ProjectTemplate.CAR_RACING_3D -> {
                 // ---- Environment: golden-hour coastal circuit -------------------
                 scene.applySkyPreset(SkyPreset.GOLDEN_SUNSET)

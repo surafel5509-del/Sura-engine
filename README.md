@@ -68,6 +68,19 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 
 ---
 
+## Crimson Dune — Open-World Driving Game (v4.2)
+
+A complete playable driving game ships as a project template: **File ▸ New Project ▸ “Crimson Dune — Open World Driving”**, then press **▶ Play**.
+
+- **World** — `OpenWorldGenerator` builds a deterministic 1.8 km seamless map from low-poly primitives: city centre with towers and a plaza, three villages with pitched-roof houses, a ring road, a four-lane highway with guard rails, two river bridges, a tunnel mouth, forest belt, desert dunes and rocks, beach with palms, a river, gas station (canopy + pumps + shop), repair shop, garage showroom, parking lot, 24 streetlights and junction signs. ~330 objects, all shared primitive meshes — no binary assets, no loading screens.
+- **Vehicle physics** (`VehicleSimulator`) — engine torque curve, 6-speed auto/manual gearbox with ratios and final drive, traction-limited wheel force (wheel spin), aerodynamic drag + downforce, rolling resistance, brakes and handbrake, weight transfer, tyre-grip budget that splits cornering vs acceleration, drift angle and speed scrub, damage and fuel.
+- **Seven vehicles** with distinct mass, torque, gearing, grip, suspension and top speed: Apex GT, Vega X supercar, Metro Sedan, Ridge SUV, Dune Pickup, Trail Buggy, Classic V8 (110–420 km/h range).
+- **Surfaces** — asphalt, wet asphalt, gravel, dirt, sand and grass each change grip and rolling drag; rain wetness upgrades asphalt to wet asphalt automatically.
+- **Session systems** (`DrivingSession`) — 24-hour day/night clock with sun direction and sky presets, weather machine (clear/cloudy/rain/storm/fog) with visibility and grip effects, traffic AI on ring/highway/city lanes with car-following, red-light phases and player avoidance, missions (checkpoint race, time trial, drift challenge) with timers and cash/XP rewards, garage (cash, XP, purchases, paint, 4 upgrade lines), JSON save format.
+- **Runtime** — `DrivingRuntime` activates in PLAY mode when the scene has a `PlayerCar` object, feeds keyboard/touch input to the simulation, drives the car transform, applies a smoothed chase camera and renders the HUD: speed, gear, RPM, drift flag, fuel, damage, clock, weather, visibility, mission progress, cash and level.
+
+---
+
 ## What’s New in v4.0 — “Unity Mobile”
 
 ### 1. OpenGL ES 3.0 renderer

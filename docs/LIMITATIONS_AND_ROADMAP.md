@@ -77,3 +77,21 @@ Transparency about what was directly compiled and executed during development ve
 | UV sets & `KHR_texture_transform` | **Done** — the channel each material references (`texCoord` 0/1) is uploaded, and offset/scale compose with manifest tiling. `rotation` is not applied; a per-model **UV V-Flip** switch handles exporters that bake bottom-left UVs. |
 | Graphics presets + device auto-tuning | **Done** — `GraphicsPreset` tiers, `DeviceProfiles` classification, `DeviceTuner` first-launch detection, manual choice pins the preset. |
 | Terrain painting / foliage scattering | **Planned** — see roadmap items 6 and 7. |
+
+---
+
+## 6. Crimson Dune Open-World Driving (v4.2) Status
+
+| System | State |
+| :--- | :--- |
+| Open-world map generation | **Done** — deterministic low-poly city/villages/highway/forest/desert/beach and props from `OpenWorldGenerator`; one seamless scene, no loading screens. |
+| Vehicle physics | **Done** — torque curve, auto/manual gearbox, traction-limited force, drag/downforce, brakes/handbrake, weight transfer, drift, damage, fuel. |
+| Surfaces & weather grip | **Done** — asphalt / wet / gravel / dirt / sand / grass with distinct grip and rolling drag. |
+| Day/night & weather | **Done (model)** — 24 h clock, sun direction, sky presets, weather state machine. Sky/sun *rendering* still uses the engine's preset sky + fog. |
+| Traffic AI | **Done (lane based)** — car following, red-light gating, player avoidance. No lane changing/merge logic yet. |
+| Missions, garage, progression | **Done** — checkpoint/time-trial/drift missions, cash & XP, purchases, paint, upgrades, JSON save. |
+| Driving HUD & chase camera | **Done** — speed/gear/RPM/fuel/damage/clock/weather/mission/cash overlay and smoothed third-person camera. |
+| Cockpit camera, mirrors, doors, indicators | **Not yet** — the car is a primitive shell with wheels; interiors/mirrors need real models. |
+| Engine/screech/collision audio | **Partial** — spatial audio system exists; engine sound is not yet driven by RPM for this template. |
+| Pedestrians & animals | **Not yet** |
+| Terrain heightfield world | **Not yet** — the open world is flat with props; `TerrainGrid` exists but has no renderer yet. |
