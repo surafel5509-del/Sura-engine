@@ -74,5 +74,6 @@ Transparency about what was directly compiled and executed during development ve
 | Skins & animation clips | **Done (CPU)** — inverse-bind matrices, quaternion slerp, LINEAR/STEP/CUBICSPLINE sampled at import time, 40k verts/skin budget, plays in EDIT and PLAY. |
 | GPU skinning (bone matrices in shader) | **Not yet** — the default libGDX shader has no skinning attributes; CPU skinning is used instead, which caps very high-poly rigs. |
 | glTF extensions (Draco / KTX2 / meshopt) | **Not yet** — reported as `GLB_EXTENSION_UNSUPPORTED` diagnostics; re-export without those extensions. |
+| UV sets & `KHR_texture_transform` | **Done** — the channel each material references (`texCoord` 0/1) is uploaded, and offset/scale compose with manifest tiling. `rotation` is not applied; a per-model **UV V-Flip** switch handles exporters that bake bottom-left UVs. |
 | Graphics presets + device auto-tuning | **Done** — `GraphicsPreset` tiers, `DeviceProfiles` classification, `DeviceTuner` first-launch detection, manual choice pins the preset. |
 | Terrain painting / foliage scattering | **Planned** — see roadmap items 6 and 7. |
