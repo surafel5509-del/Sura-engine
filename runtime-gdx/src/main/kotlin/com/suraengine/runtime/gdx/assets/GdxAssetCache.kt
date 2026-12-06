@@ -62,7 +62,7 @@ class GdxAssetCache : Disposable {
         private set
     private val glbAssets = LinkedHashMap<String, GlbAsset>()
     private var manifestStore: GlbManifestStore? = null
-    /** Parsed 3D animation clips (`Assets/Animations3D/*.suraanim3d.json`), keyed by project path. */
+    /** Parsed 3D animation clips (`Assets/Animations3D/<name>.suraanim3d.json`), keyed by project path. */
     private val animationClips3D = LinkedHashMap<String, AnimationClip3D>()
     /** Human-readable reason the last 3D clip load failed (null when it succeeded). */
     var lastClip3DError: String? = null

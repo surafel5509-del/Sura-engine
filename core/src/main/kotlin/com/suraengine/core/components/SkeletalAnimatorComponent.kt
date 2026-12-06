@@ -7,7 +7,7 @@ import com.suraengine.core.animation3d.AnimationClip3D
  *
  * The 2D/timeline [AnimatorComponent] animates the object's own transform. This component animates
  * the *bones of the imported model* instead: it owns a list of clip assets
- * (`Assets/Animations3D/*.suraanim3d.json`), an optional state machine
+ * (`Assets/Animations3D/<name>.suraanim3d.json`), an optional state machine
  * (`Assets/Animations3D/<name>.states.json`), cross-fade timing and root-motion settings.
  *
  * Playback happens in the viewport (edit mode preview) and in PLAY mode through
