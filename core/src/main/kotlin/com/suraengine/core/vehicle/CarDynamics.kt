@@ -4,6 +4,7 @@ import com.suraengine.core.math.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -258,7 +259,7 @@ class CarDynamics(
         if (gear < 0) speed = speed.coerceIn(-reverseSpeedLimit, 4f)
 
         // ---- Steering & lateral grip ---------------------------------------------
-        val speedFactor = 1f / (1f + kotlin.math.pow(speedAbs / 26f, 1.7f))
+        val speedFactor = 1f / (1f + (speedAbs / 26f).pow(1.7f))
         val maxSteer = Math.toRadians(spec.maxSteerDeg.toDouble()).toFloat() * (0.22f + 0.78f * speedFactor)
         val targetSteer = steerIn * maxSteer
         val steerRate = if (abs(targetSteer) > abs(steeringAngle)) 7.5f else 10.5f

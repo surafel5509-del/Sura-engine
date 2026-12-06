@@ -1,7 +1,8 @@
 package com.suraengine.core.vehicle
 
 import com.suraengine.core.scene.Scene
-import org.json.JSONObject
+import com.suraengine.core.serialization.JsonCodec
+import com.suraengine.core.serialization.JsonValue
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -24,15 +25,15 @@ class RaceProgressStore(private val projectRoot: Path) {
         }
         return runCatching {
             val text = String(Files.readAllBytes(file), StandardCharsets.UTF_8)
-            val json = JSONObject(text)
+            val json = JsonCodec.parseObject(text)
             RaceProgress(
-                credits = json.optInt("credits", 2500),
-                xp = json.optInt("xp", 0),
-                bestLapMs = json.optLong("bestLapMs", 0L),
-                bestTotalMs = json.optLong("bestTotalMs", 0L),
-                racesFinished = json.optInt("racesFinished", 0),
-                lapsDriven = json.optInt("lapsDriven", 0),
-                driftScore = json.optInt("driftScore", 0),
+                credits = json.int("credits", 2500),
+                xp = json.int("xp", 0),
+                bestLapMs = json.long("bestLapMs", 0L),
+                bestTotalMs = json.long("bestTotalMs", 0L),
+                racesFinished = json.int("racesFinished", 0),
+                lapsDriven = json.int("lapsDriven", 0),
+                driftScore = json.int("driftScore", 0),
             ).also { loadResult = "Loaded career save." }
         }.getOrElse { error ->
             loadResult = "Career save was unreadable (${error.message}); starting a new career."
@@ -42,18 +43,17 @@ class RaceProgressStore(private val projectRoot: Path) {
 
     fun save(progress: RaceProgress): Boolean = runCatching {
         Files.createDirectories(file.parent)
-        val json = JSONObject().apply {
-            put("version", 1)
-            put("credits", progress.credits)
-            put("xp", progress.xp)
-            put("bestLapMs", progress.bestLapMs)
-            put("bestTotalMs", progress.bestTotalMs)
-            put("racesFinished", progress.racesFinished)
-            put("lapsDriven", progress.lapsDriven)
-            put("driftScore", progress.driftScore)
-        }
+        val json = JsonValue.JObject()
+            .put("version", 1)
+            .put("credits", progress.credits)
+            .put("xp", progress.xp)
+            .put("bestLapMs", progress.bestLapMs)
+            .put("bestTotalMs", progress.bestTotalMs)
+            .put("racesFinished", progress.racesFinished)
+            .put("lapsDriven", progress.lapsDriven)
+            .put("driftScore", progress.driftScore)
         val tmp = projectRoot.resolve("$FILE.tmp")
-        Files.write(tmp, json.toString(2).toByteArray(StandardCharsets.UTF_8))
+        Files.write(tmp, JsonCodec.stringify(json).toByteArray(StandardCharsets.UTF_8))
         Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         true
     }.getOrDefault(false)
