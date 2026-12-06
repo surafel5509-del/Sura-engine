@@ -67,10 +67,13 @@ class EditorStartupRobolectricTest {
         activity.findViewById<View>(R.id.btnSnapToggle).performClick()
         assertTrue(app.workspace.settings.layout.snapToGrid)
 
+        // The starter project is the Apex Drift 3D scene, so the switch must flip 3D -> 2D -> 3D.
+        val initialDim = app.workspace.dimensionMode
+        val flippedDim = if (initialDim == DimensionMode.MODE_2D) DimensionMode.MODE_3D else DimensionMode.MODE_2D
         activity.findViewById<View>(R.id.btnDimSwitch).performClick()
-        assertEquals(DimensionMode.MODE_3D, app.workspace.dimensionMode)
+        assertEquals(flippedDim, app.workspace.dimensionMode)
         activity.findViewById<View>(R.id.btnDimSwitch).performClick()
-        assertEquals(DimensionMode.MODE_2D, app.workspace.dimensionMode)
+        assertEquals(initialDim, app.workspace.dimensionMode)
 
         // Scene | Game tabs & Play/Pause/Stop auto-sync
         activity.findViewById<View>(R.id.tabViewportGame).performClick()
@@ -91,7 +94,7 @@ class EditorStartupRobolectricTest {
 
         // v3.0 viewport chrome: gizmo space, shading cycle, camera presets, maximize toggle
         activity.findViewById<View>(R.id.btnDimSwitch).performClick()
-        assertEquals(DimensionMode.MODE_3D, app.workspace.dimensionMode)
+        assertEquals(flippedDim, app.workspace.dimensionMode)
         activity.findViewById<View>(R.id.btnGizmoSpace).performClick()
         assertEquals(TransformSpace.LOCAL, app.workspace.transformSpace)
         activity.findViewById<View>(R.id.btnGizmoSpace).performClick()
