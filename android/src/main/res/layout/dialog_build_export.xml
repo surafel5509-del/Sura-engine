@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sura_bg_panel"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="ANDROID BUILD &amp; EXPORT PIPELINE"
+            android:textColor="@color/sura_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/btnBuildValidate" style="@style/SuraToolbarButton" android:text="Validate" />
+        <TextView android:id="@+id/btnBuildExecute" style="@style/SuraToolbarButton" android:background="@drawable/bg_toolbar_btn_active" android:text="Build / Export" />
+        <TextView android:id="@+id/btnBuildClose" style="@style/SuraToolbarButton" android:text="✕" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- Left Form -->
+        <ScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:paddingEnd="6dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Application Name" android:textColor="@color/sura_text_secondary" android:textSize="10sp" />
+                <EditText android:id="@+id/edtBuildAppName" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginBottom="4dp" />
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Package Name (applicationId)" android:textColor="@color/sura_text_secondary" android:textSize="10sp" />
+                <EditText android:id="@+id/edtBuildPackage" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginBottom="4dp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:orientation="horizontal">
+                    <EditText android:id="@+id/edtBuildVersionName" style="@style/SuraCompactInput" android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1" android:hint="Version Name (1.0.0)" />
+                    <EditText android:id="@+id/edtBuildVersionCode" style="@style/SuraCompactInput" android:layout_width="80dp" android:layout_height="28dp" android:layout_marginStart="4dp" android:hint="Code" android:inputType="number" />
+                    <EditText android:id="@+id/edtBuildMinSdk" style="@style/SuraCompactInput" android:layout_width="76dp" android:layout_height="28dp" android:layout_marginStart="4dp" android:hint="MinSDK" android:inputType="number" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp" android:orientation="horizontal">
+                    <Spinner android:id="@+id/spnBuildOrientation" android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1" android:background="@drawable/bg_input" />
+                    <Spinner android:id="@+id/spnBuildFormat" android:layout_width="0dp" android:layout_height="28dp" android:layout_marginStart="4dp" android:layout_weight="1" android:background="@drawable/bg_input" />
+                    <Spinner android:id="@+id/spnBuildType" android:layout_width="0dp" android:layout_height="28dp" android:layout_marginStart="4dp" android:layout_weight="1" android:background="@drawable/bg_input" />
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Build Backend" android:textColor="@color/sura_text_secondary" android:textSize="10sp" />
+                <Spinner android:id="@+id/spnBuildBackend" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginBottom="4dp" android:background="@drawable/bg_input" />
+
+                <TextView
+                    android:id="@+id/txtBackendLimitations"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_secondary_panel"
+                    android:padding="6dp"
+                    android:textColor="@color/sura_warning"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Right Build Logs -->
+        <ScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:padding="6dp">
+
+            <TextView
+                android:id="@+id/txtBuildOutputLog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="Run Validate or Build / Export to inspect pipeline logs."
+                android:textColor="@color/sura_text_primary"
+                android:textSize="10sp" />
+        </ScrollView>
+    </LinearLayout>
+</LinearLayout>

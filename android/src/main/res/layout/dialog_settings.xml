@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sura_bg_panel"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="SURA STUDIO SETTINGS"
+            android:textColor="@color/sura_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/btnSettingsSave" style="@style/SuraToolbarButton" android:background="@drawable/bg_toolbar_btn_active" android:text="Save" />
+        <TextView android:id="@+id/btnSettingsClose" style="@style/SuraToolbarButton" android:text="✕" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="4dp">
+
+            <!-- Graphics & Editor -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="GRAPHICS &amp; EDITOR LAYOUT" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
+            <CheckBox android:id="@+id/chkSetFps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Show FPS &amp; Frame-Time Overlay" android:textColor="@color/sura_text_primary" android:textSize="11sp" />
+            <CheckBox android:id="@+id/chkSetCamPreview" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Show 2D Camera Frustum Preview" android:textColor="@color/sura_text_primary" android:textSize="11sp" />
+            <CheckBox android:id="@+id/chkSetVirtualControls" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Show Virtual Touch Controls in Play Mode" android:textColor="@color/sura_text_primary" android:textSize="11sp" />
+            <CheckBox android:id="@+id/chkSetAutoSave" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Enable Automatic Crash Recovery Snapshots" android:textColor="@color/sura_text_primary" android:textSize="11sp" />
+
+            <!-- AI Provider & Secure Credentials -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="AI ASSISTANT (KEYS ENCRYPTED IN ANDROID KEYSTORE)" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
+            <Spinner android:id="@+id/spnSetAiProvider" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input" />
+            <EditText android:id="@+id/edtSetAiEndpoint" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="Endpoint URL (e.g. https://api.openai.com/v1/chat/completions)" />
+            <EditText android:id="@+id/edtSetAiModel" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="Model name (e.g. gpt-4o-mini / claude-3-5-sonnet-latest)" />
+            <EditText android:id="@+id/edtSetAiKey" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="API Key (stored encrypted in Android Keystore, never hardcoded)" android:inputType="textPassword" />
+
+            <!-- Remote Build Service -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="ANDROID REMOTE BUILD SERVICE" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
+            <EditText android:id="@+id/edtSetBuildServerUrl" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="Remote Build Server URL (optional, HTTPS)" />
+            <EditText android:id="@+id/edtSetBuildServerToken" style="@style/SuraCompactInput" android:layout_width="match_parent" android:layout_height="28dp" android:layout_marginTop="4dp" android:hint="Remote Build Auth Token (Keystore-encrypted)" android:inputType="textPassword" />
+
+            <!-- About -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="ABOUT SURA STUDIO" android:textColor="@color/sura_accent" android:textSize="10sp" android:textStyle="bold" />
+            <TextView
+                android:id="@+id/txtAboutEngine"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_secondary_panel"
+                android:padding="6dp"
+                android:text="SURA STUDIO v4.1.0 — Unity-class Android Game Engine (Kotlin + libGDX 1.13.1)\nRenderer: OpenGL ES 3.0 · quality presets · device auto-tuning · directional shadows\nImport: native glTF 2.0 / GLB (skinning, clips, material overrides)\nSystems: 3D physics · 3D spatial audio · Ashley ECS · Box2D · sandboxed scripting"
+                android:textColor="@color/sura_text_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

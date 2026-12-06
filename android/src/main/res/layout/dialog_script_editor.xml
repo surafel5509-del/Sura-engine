@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sura_bg_panel"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <!-- Header & Actions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/txtScriptTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Scripts/PlayerController.java"
+            android:textColor="@color/sura_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/btnScriptFormat" style="@style/SuraToolbarButton" android:text="Format" />
+        <TextView android:id="@+id/btnScriptValidate" style="@style/SuraToolbarButton" android:text="Check" />
+        <TextView android:id="@+id/btnScriptAttach" style="@style/SuraToolbarButton" android:text="Attach" />
+        <TextView android:id="@+id/btnScriptSave" style="@style/SuraToolbarButton" android:text="Save" />
+        <TextView android:id="@+id/btnScriptClose" style="@style/SuraToolbarButton" android:text="✕" />
+    </LinearLayout>
+
+    <!-- Search & Replace Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/edtScriptFind"
+            style="@style/SuraCompactInput"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:hint="Find..." />
+
+        <EditText
+            android:id="@+id/edtScriptReplace"
+            style="@style/SuraCompactInput"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:hint="Replace..." />
+
+        <TextView android:id="@+id/btnScriptReplaceAll" style="@style/SuraToolbarButton" android:layout_marginStart="4dp" android:text="Replace All" />
+    </LinearLayout>
+
+    <!-- Autocomplete Chips Row -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:layout_marginTop="4dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/autocompleteBar"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- Line Numbers Gutter + Code Editor -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_weight="1"
+        android:background="@color/sura_bg_main"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <TextView
+                android:id="@+id/txtLineNumbers"
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:paddingEnd="6dp"
+                android:text="1"
+                android:textColor="@color/sura_text_secondary"
+                android:textSize="12sp" />
+
+            <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/sura_border" />
+
+            <EditText
+                android:id="@+id/edtScriptCode"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:fontFamily="monospace"
+                android:gravity="top|start"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:paddingStart="6dp"
+                android:textColor="@color/sura_text_primary"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Live Diagnostics Bar -->
+    <TextView
+        android:id="@+id/txtScriptDiagnostics"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_secondary_panel"
+        android:fontFamily="monospace"
+        android:maxLines="3"
+        android:padding="6dp"
+        android:text="Sandbox Ready — 0 errors"
+        android:textColor="@color/sura_success"
+        android:textSize="10sp" />
+</LinearLayout>

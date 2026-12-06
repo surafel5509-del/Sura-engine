@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SuraEngine" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/sura_bg_main</item>
+        <item name="colorPrimary">@color/sura_accent</item>
+        <item name="colorPrimaryDark">@color/sura_bg_main</item>
+        <item name="colorAccent">@color/sura_accent</item>
+        <item name="android:textColorPrimary">@color/sura_text_primary</item>
+        <item name="android:textColorSecondary">@color/sura_text_secondary</item>
+        <item name="android:statusBarColor">@color/sura_bg_main</item>
+        <item name="android:navigationBarColor">@color/sura_bg_main</item>
+        <item name="android:popupMenuStyle">@style/SuraPopupMenu</item>
+    </style>
+
+    <style name="SuraPopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_panel</item>
+    </style>
+
+    <style name="SuraMenuItemText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">7dp</item>
+        <item name="android:paddingEnd">7dp</item>
+        <item name="android:textColor">@color/sura_text_primary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="SuraToolbarButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:minWidth">30dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/sura_text_primary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:background">@drawable/bg_toolbar_btn</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="SuraTabButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">26dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/sura_text_secondary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:background">@drawable/bg_tab_inactive</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="SuraCompactInput" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:textColor">@color/sura_text_primary</item>
+        <item name="android:textColorHint">@color/sura_text_secondary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="SuraDialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@drawable/bg_panel</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="colorAccent">@color/sura_accent</item>
+        <item name="android:textColorPrimary">@color/sura_text_primary</item>
+        <item name="android:textColorSecondary">@color/sura_text_secondary</item>
+    </style>
+
+    <!-- SURA STUDIO v4.0 launch theme: fullscreen, no chrome, gradient backdrop. -->
+    <style name="Theme.SuraSplash" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_splash</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@color/studio_splash_bg</item>
+        <item name="android:navigationBarColor">@color/studio_splash_bg</item>
+        <item name="colorAccent">@color/sura_accent</item>
+        <item name="android:textColorPrimary">@color/studio_splash_text</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>

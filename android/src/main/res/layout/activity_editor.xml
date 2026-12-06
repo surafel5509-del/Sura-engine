@@ -1,0 +1,695 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/editorRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sura_bg_main"
+    android:orientation="vertical">
+
+    <!-- 1. TOP MENU BAR -->
+    <LinearLayout
+        android:id="@+id/topMenuBar"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:background="@color/sura_bg_chrome"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_sura_emblem" />
+
+        <TextView
+            android:id="@+id/brandTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:paddingEnd="10dp"
+            android:text="SURA STUDIO"
+            android:textColor="@color/sura_text_primary"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/menuFile" style="@style/SuraMenuItemText" android:text="@string/menu_file" />
+                <TextView android:id="@+id/menuEdit" style="@style/SuraMenuItemText" android:text="@string/menu_edit" />
+                <TextView android:id="@+id/menuView" style="@style/SuraMenuItemText" android:text="@string/menu_view" />
+                <TextView android:id="@+id/menuProject" style="@style/SuraMenuItemText" android:text="@string/menu_project" />
+                <TextView android:id="@+id/menuScene" style="@style/SuraMenuItemText" android:text="@string/menu_scene" />
+                <TextView android:id="@+id/menuBuild" style="@style/SuraMenuItemText" android:text="@string/menu_build" />
+                <TextView android:id="@+id/menuTools" style="@style/SuraMenuItemText" android:text="@string/menu_tools" />
+                <TextView android:id="@+id/menuHelp" style="@style/SuraMenuItemText" android:text="@string/menu_help" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/txtProjectSceneTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:text="ApexDrift / ApexDriftCircuit"
+            android:textColor="@color/sura_text_secondary"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/sura_border" />
+
+    <!-- 2. PRO STUDIO ICON TOOLBAR -->
+    <HorizontalScrollView
+        android:id="@+id/toolbarScroll"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:background="@color/sura_bg_panel"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp">
+
+            <TextView android:id="@+id/btnSave" style="@style/SuraToolbarButton" android:text="Save" />
+            <TextView android:id="@+id/btnUndo" style="@style/SuraToolbarButton" android:text="↶" />
+            <TextView android:id="@+id/btnRedo" style="@style/SuraToolbarButton" android:text="↷" />
+
+            <View android:layout_width="1dp" android:layout_height="20dp" android:layout_marginHorizontal="5dp" android:background="@color/sura_border" />
+
+            <!-- Manipulation & Gizmo Tools -->
+            <TextView android:id="@+id/btnToolSelect" style="@style/SuraToolbarButton" android:text="Sel" />
+            <TextView android:id="@+id/btnToolMove" style="@style/SuraToolbarButton" android:text="✥ Move" />
+            <TextView android:id="@+id/btnToolRotate" style="@style/SuraToolbarButton" android:text="⟳ Rot" />
+            <TextView android:id="@+id/btnToolScale" style="@style/SuraToolbarButton" android:text="⤢ Scale" />
+            <TextView android:id="@+id/btnToolRect" style="@style/SuraToolbarButton" android:text="▭ Rect" />
+            <TextView android:id="@+id/btnToolTile" style="@style/SuraToolbarButton" android:text="▦ Tile" />
+            <TextView android:id="@+id/btnSnapToggle" style="@style/SuraToolbarButton" android:text="⊞ Snap" />
+
+            <View android:layout_width="1dp" android:layout_height="20dp" android:layout_marginHorizontal="5dp" android:background="@color/sura_border" />
+
+            <!-- Play Transport -->
+            <TextView android:id="@+id/btnPlay" style="@style/SuraToolbarButton" android:text="▶ Play" android:textColor="@color/sura_success" android:textStyle="bold" />
+            <TextView android:id="@+id/btnPause" style="@style/SuraToolbarButton" android:text="❚❚" />
+            <TextView android:id="@+id/btnStop" style="@style/SuraToolbarButton" android:text="■" />
+            <TextView android:id="@+id/btnRestart" style="@style/SuraToolbarButton" android:text="↻" />
+
+            <View android:layout_width="1dp" android:layout_height="20dp" android:layout_marginHorizontal="5dp" android:background="@color/sura_border" />
+
+            <!-- Mode, Asset Library, Android Build, AI, Settings -->
+            <TextView android:id="@+id/btnDimSwitch" style="@style/SuraToolbarButton" android:text="Mode: 2D" />
+            <TextView android:id="@+id/btnAssetLibrary" style="@style/SuraToolbarButton" android:text="✦ Assets+" android:textColor="#38BDF8" />
+            <TextView android:id="@+id/btnAndroidTarget" style="@style/SuraToolbarButton" android:text="Android" android:textColor="@color/sura_success" />
+            <TextView android:id="@+id/btnAiAssistant" style="@style/SuraToolbarButton" android:text="AI" />
+            <TextView android:id="@+id/btnSettings" style="@style/SuraToolbarButton" android:text="Settings" />
+
+            <View android:layout_width="1dp" android:layout_height="20dp" android:layout_marginHorizontal="5dp" android:background="@color/sura_border" />
+
+            <TextView android:id="@+id/btnToggleLeft" style="@style/SuraToolbarButton" android:text="L" />
+            <TextView android:id="@+id/btnToggleBottom" style="@style/SuraToolbarButton" android:text="B" />
+            <TextView android:id="@+id/btnToggleRight" style="@style/SuraToolbarButton" android:text="R" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/sura_border" />
+
+    <!-- 3. MAIN WORKSPACE (LEFT DOCK | CENTER VIEWPORT+BOTTOM DOCK | RIGHT INSPECTOR) -->
+    <LinearLayout
+        android:id="@+id/middleArea"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- LEFT SIDEBAR: Stacked Hierarchy (Top) + Visual Thumbnail Assets (Bottom) -->
+        <LinearLayout
+            android:id="@+id/leftPanel"
+            android:layout_width="226dp"
+            android:layout_height="match_parent"
+            android:background="@color/sura_bg_panel"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:background="@color/sura_bg_chrome"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <TextView android:id="@+id/tabHierarchy" style="@style/SuraTabButton" android:text="@string/tab_hierarchy" />
+                <TextView android:id="@+id/tabAssets" style="@style/SuraTabButton" android:text="@string/tab_assets" />
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/btnLeftSplit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Split"
+                    android:textColor="@color/sura_accent"
+                    android:textSize="9.5sp" />
+                <TextView
+                    android:id="@+id/btnLeftPrimaryAction"
+                    style="@style/SuraToolbarButton"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="2dp"
+                    android:text="+"
+                    android:textColor="@color/sura_accent"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- HIERARCHY PANE -->
+            <LinearLayout
+                android:id="@+id/paneHierarchy"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1.05"
+                android:orientation="vertical"
+                android:padding="5dp">
+
+                <EditText
+                    android:id="@+id/edtHierarchySearch"
+                    style="@style/SuraCompactInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="24dp"
+                    android:hint="Search nodes..." />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerHierarchy"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <!-- Split Divider between Hierarchy & Assets -->
+            <View
+                android:id="@+id/leftSplitDivider"
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:background="@color/sura_border" />
+
+            <!-- ASSETS PANE (Real Decoded PNG Thumbnails + Library + Import) -->
+            <LinearLayout
+                android:id="@+id/paneAssets"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="0.95"
+                android:orientation="vertical"
+                android:padding="5dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="24dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/edtAssetSearch"
+                        style="@style/SuraCompactInput"
+                        android:layout_width="0dp"
+                        android:layout_height="23dp"
+                        android:layout_weight="1"
+                        android:hint="Assets..." />
+
+                    <TextView
+                        android:id="@+id/btnOpenLibraryFromDock"
+                        style="@style/SuraToolbarButton"
+                        android:layout_height="22dp"
+                        android:layout_marginStart="3dp"
+                        android:text="Lib+"
+                        android:textColor="#38BDF8"
+                        android:textSize="9.5sp" />
+
+                    <TextView
+                        android:id="@+id/btnImportAsset"
+                        style="@style/SuraToolbarButton"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="0dp"
+                        android:text="Imp"
+                        android:textSize="9.5sp" />
+                </LinearLayout>
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="3dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/assetCategoryChipRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerAssets"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="3dp"
+                    android:layout_weight="1" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- LEFT SPLITTER -->
+        <View
+            android:id="@+id/splitterLeft"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:background="@color/sura_border" />
+
+        <!-- CENTER COLUMN: Scene/Game Tabs + Viewport + Docked Bottom Panel -->
+        <LinearLayout
+            android:id="@+id/centerColumn"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Viewport Sub-Header: Scene | Game Tabs + Camera Helpers -->
+            <LinearLayout
+                android:id="@+id/viewportTabBar"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:background="@color/sura_bg_chrome"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
+
+                <TextView android:id="@+id/tabViewportScene" style="@style/SuraTabButton" android:text="@string/tab_scene" />
+                <TextView android:id="@+id/tabViewportGame" style="@style/SuraTabButton" android:text="@string/tab_game" />
+
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/btnFocusSelected"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="7dp"
+                    android:text="Focus"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/btnResetCamera"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="7dp"
+                    android:text="Reset Cam"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- v3.0 3D viewport sub-bar: gizmo space, shading mode, camera preset, maximize -->
+            <LinearLayout
+                android:id="@+id/viewportSubBar"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:background="@color/sura_bg_panel"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp">
+
+                <TextView
+                    android:id="@+id/btnGizmoSpace"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="World"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnShadingMode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Shaded"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnCamPreset"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Free"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/btnModelEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Model"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnSpriteSheetEditor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="3dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Sheet"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/btnMaximizeViewport"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:background="@drawable/bg_toolbar_btn"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Maximize"
+                    android:textColor="@color/sura_text_secondary"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <!-- CENTER LIVE VIEWPORT -->
+            <FrameLayout
+                android:id="@+id/viewportFrame"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@color/sura_bg_main">
+
+                <FrameLayout
+                    android:id="@+id/viewportContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/txtViewportFps"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:layout_margin="6dp"
+                    android:background="#AA181C24"
+                    android:paddingHorizontal="7dp"
+                    android:paddingVertical="3dp"
+                    android:text="60 FPS · 2D · MOVE"
+                    android:textColor="@color/sura_text_primary"
+                    android:textSize="10sp" />
+            </FrameLayout>
+
+            <!-- BOTTOM HORIZONTAL SPLITTER -->
+            <View
+                android:id="@+id/splitterBottom"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:background="@color/sura_border" />
+
+            <!-- DOCKED BOTTOM PANEL (Console | Animator | Profiler | Build Logs | Files) -->
+            <LinearLayout
+                android:id="@+id/bottomPanel"
+                android:layout_width="match_parent"
+                android:layout_height="142dp"
+                android:background="@color/sura_bg_panel"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="26dp"
+                    android:background="@color/sura_bg_chrome"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="4dp">
+
+                    <TextView android:id="@+id/tabConsole" style="@style/SuraTabButton" android:text="@string/tab_console" />
+                    <TextView android:id="@+id/tabTimeline" style="@style/SuraTabButton" android:text="@string/tab_timeline" />
+                    <TextView android:id="@+id/tabDebug" style="@style/SuraTabButton" android:text="@string/tab_debug" />
+                    <TextView android:id="@+id/tabBuildLogs" style="@style/SuraTabButton" android:text="@string/tab_build_logs" />
+                    <TextView android:id="@+id/tabProjectFiles" style="@style/SuraTabButton" android:text="@string/tab_files" />
+
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/btnClearConsole"
+                        style="@style/SuraToolbarButton"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="2dp"
+                        android:text="Clear"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <!-- Console Recycler -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerConsole"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:padding="4dp" />
+
+                <!-- Project Files Recycler -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerProjectFiles"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:visibility="gone" />
+
+                <!-- Build Logs Recycler -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerBuildLogs"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:visibility="gone" />
+
+                <!-- Animator / Timeline Pane -->
+                <LinearLayout
+                    android:id="@+id/paneTimeline"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:padding="4dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView android:id="@+id/btnTimelinePlay" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="▶" />
+                        <TextView android:id="@+id/btnTimelineNew" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="New" />
+                        <TextView android:id="@+id/btnTimelineKey3D" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="Key 3D" />
+                        <TextView android:id="@+id/btnTimelineDuration" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="2.0s" />
+                        <TextView android:id="@+id/btnTimelineAddKey" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="+ Key" />
+                        <TextView android:id="@+id/btnTimelineDelKey" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="- Key" />
+                        <TextView android:id="@+id/btnTimelineTrack" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="Track: POS_X" />
+                        <TextView android:id="@+id/btnTimelineSave" style="@style/SuraToolbarButton" android:layout_height="22dp" android:text="Save Clip" />
+                        <TextView
+                            android:id="@+id/txtTimelineStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="0.00s / 2.00s"
+                            android:textColor="@color/sura_text_secondary"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+
+                    <com.suraengine.android.ui.TimelineView
+                        android:id="@+id/timelineCanvasView"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_marginTop="3dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <!-- Profiler / Debug Pane (Live FPS Sparkline Graph + VRAM/Physics telemetry) -->
+                <LinearLayout
+                    android:id="@+id/paneDebug"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:orientation="horizontal"
+                    android:padding="6dp"
+                    android:visibility="gone">
+
+                    <com.suraengine.android.ui.ProfilerGraphView
+                        android:id="@+id/profilerGraph"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1.1" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txtDebugTelemetry"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="FPS: 60 | Frame: 16.6ms | Tex: 0 (0 KB)"
+                            android:textColor="@color/sura_text_primary"
+                            android:textSize="10sp" />
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+
+                                <CheckBox android:id="@+id/chkShowGrid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Grid" android:textColor="@color/sura_text_primary" android:textSize="10sp" />
+                                <CheckBox android:id="@+id/chkSnapGrid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Snap" android:textColor="@color/sura_text_primary" android:textSize="10sp" />
+                                <CheckBox android:id="@+id/chkPhysicsDebug" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Physics" android:textColor="@color/sura_text_primary" android:textSize="10sp" />
+                            </LinearLayout>
+                        </HorizontalScrollView>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- RIGHT SPLITTER -->
+        <View
+            android:id="@+id/splitterRight"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:background="@color/sura_border" />
+
+        <!-- RIGHT SIDEBAR: Inspector | Project Settings Tabs -->
+        <LinearLayout
+            android:id="@+id/rightPanel"
+            android:layout_width="256dp"
+            android:layout_height="match_parent"
+            android:background="@color/sura_bg_panel"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:background="@color/sura_bg_chrome"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <TextView android:id="@+id/tabInspector" style="@style/SuraTabButton" android:text="@string/tab_inspector" />
+                <TextView android:id="@+id/tabProjectSettings" style="@style/SuraTabButton" android:text="@string/tab_project_settings" />
+                <TextView android:id="@+id/tabLighting" style="@style/SuraTabButton" android:text="@string/tab_lighting" />
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/btnAddComponent"
+                    style="@style/SuraToolbarButton"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="3dp"
+                    android:text="+"
+                    android:textColor="@color/sura_accent"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:padding="6dp">
+
+                <LinearLayout
+                    android:id="@+id/inspectorContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 4. BOTTOM STATUS BAR -->
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/sura_border" />
+
+    <LinearLayout
+        android:id="@+id/statusBar"
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:background="@color/sura_bg_chrome"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <View
+            android:id="@+id/statusDot"
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_status_dot_green" />
+
+        <TextView
+            android:id="@+id/txtStatusLeft"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Ready"
+            android:textColor="@color/sura_text_secondary"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/txtStatusRight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SURA STUDIO v2.0.0 · Build for Android"
+            android:textColor="@color/sura_text_secondary"
+            android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>
