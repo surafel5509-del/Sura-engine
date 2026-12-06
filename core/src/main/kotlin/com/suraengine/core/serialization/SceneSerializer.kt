@@ -10,6 +10,7 @@ import com.suraengine.core.scene.GameObject
 import com.suraengine.core.scene.PrefabAsset
 import com.suraengine.core.scene.Scene
 import com.suraengine.core.scene.SceneTransitionType
+import com.suraengine.core.serialization.JsonValue
 
 object SceneSerializer {
     fun toJson(scene: Scene, pretty: Boolean = true): String =
@@ -326,6 +327,18 @@ object SceneSerializer {
                 o.put("speed", c.speed)
                 o.put("loop", c.loop)
                 o.put("playOnAwake", c.playOnAwake)
+                if (c.skeletalClipPaths.isNotEmpty()) {
+                    val clips = JsonValue.JArray()
+                    c.skeletalClipPaths.forEach { clips.add(it) }
+                    o.put("skeletalClipPaths", clips)
+                }
+                if (c.stateMachinePath.isNotBlank()) o.put("stateMachinePath", c.stateMachinePath)
+                o.put("crossFadeSeconds", c.crossFadeSeconds)
+                if (c.applyRootMotion) {
+                    o.put("applyRootMotion", true)
+                    o.put("rootMotionBone", c.rootMotionBone)
+                }
+                if (c.locomotionSpeedScale != 1f) o.put("locomotionSpeedScale", c.locomotionSpeedScale)
             }
             is ParticleEmitterComponent -> {
                 o.put("maxParticles", c.maxParticles)
@@ -562,6 +575,15 @@ object SceneSerializer {
                 loop = o.bool("loop", true),
                 playOnAwake = o.bool("playOnAwake", true),
                 enabled = enabled,
+                skeletalClipPaths = o.array("skeletalClipPaths")?.items
+                    ?.mapNotNull { (it as? JsonValue.JString)?.value }
+                    ?.filter { it.isNotBlank() }
+                    ?: emptyList(),
+                stateMachinePath = o.string("stateMachinePath"),
+                crossFadeSeconds = o.float("crossFadeSeconds", 0.2f),
+                applyRootMotion = o.bool("applyRootMotion", false),
+                rootMotionBone = o.string("rootMotionBone", "Hips"),
+                locomotionSpeedScale = o.float("locomotionSpeedScale", 1f),
             )
             ParticleEmitterComponent.TYPE_ID -> ParticleEmitterComponent(
                 maxParticles = o.int("maxParticles", 64),

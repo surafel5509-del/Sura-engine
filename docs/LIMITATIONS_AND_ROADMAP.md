@@ -80,18 +80,32 @@ Transparency about what was directly compiled and executed during development ve
 
 ---
 
-## 6. Crimson Dune Open-World Driving (v4.2) Status
+## 6. 3D Animation System & Templates (v5.0) Status
 
 | System | State |
 | :--- | :--- |
-| Open-world map generation | **Done** — deterministic low-poly city/villages/highway/forest/desert/beach and props from `OpenWorldGenerator`; one seamless scene, no loading screens. |
-| Vehicle physics | **Done** — torque curve, auto/manual gearbox, traction-limited force, drag/downforce, brakes/handbrake, weight transfer, drift, damage, fuel. |
-| Surfaces & weather grip | **Done** — asphalt / wet / gravel / dirt / sand / grass with distinct grip and rolling drag. |
-| Day/night & weather | **Done (model)** — 24 h clock, sun direction, sky presets, weather state machine. Sky/sun *rendering* still uses the engine's preset sky + fog. |
-| Traffic AI | **Done (lane based)** — car following, red-light gating, player avoidance. No lane changing/merge logic yet. |
-| Missions, garage, progression | **Done** — checkpoint/time-trial/drift missions, cash & XP, purchases, paint, upgrades, JSON save. |
-| Driving HUD & chase camera | **Done** — speed/gear/RPM/fuel/damage/clock/weather/mission/cash overlay and smoothed third-person camera. |
-| Cockpit camera, mirrors, doors, indicators | **Not yet** — the car is a primitive shell with wheels; interiors/mirrors need real models. |
-| Engine/screech/collision audio | **Partial** — spatial audio system exists; engine sound is not yet driven by RPM for this template. |
-| Pedestrians & animals | **Not yet** |
-| Terrain heightfield world | **Not yet** — the open world is flat with props; `TerrainGrid` exists but has no renderer yet. |
+| Clip data model | **Done** — `AnimationClip3D` (per-node TRS channels, morph channels, events, loop, root motion), JSON round-trip to `Assets/Animations3D/*.suraanim3d.json`. |
+| Sampling | **Done** — STEP / LINEAR / CUBICSPLINE (Hermite with glTF tangents), quaternion normalisation, loop wrap and clamp. |
+| Blending | **Done** — shortest-path quaternion cross-fade, additive layers, bone masks. |
+| State machine | **Done** — states, parameter-gated transitions, exit-time gating, clip events, `locomotion(idle, walk, run)`; JSON round-trip (`.states.json`). |
+| Import from models | **Done** — glTF animations → engine clips + skin skeleton (inverse bind matrices or derived), warnings/errors reported, clip files + manifest written during GLB import. |
+| Retargeting | **Done (name based)** — normalises `mixamorig:`, `Armature|` and spaces/underscores; no automatic proportion rescaling. |
+| Skeleton evaluation | **Done** — hierarchy, rest pose, world matrices, skinning palette, bone head positions. |
+| CPU skinning | **Done** — `CpuSkinner` (4 influences, normal rotation), used for imported skinned GLBs. |
+| GPU skinning | **Not yet** — the stock libGDX shader has no bone uniform array; CPU path caps rigs at ~40k skinned vertices. |
+| Playback in EDIT + PLAY | **Done** — `Animation3DPlayer` writes node TRS and calls `calculateTransforms()`; `AnimatorComponent` cross-fades, speed/loop/auto-play, measured-speed locomotion parameter, optional root-motion write-back. |
+| Script control | **Done** — `animator.play/pause/resume/setSpeed/setLoop/isPlaying/getClipName`. |
+| Morph targets | **Partial** — imported and stored (`MorphChannel3D`) but not rendered. |
+| Clip events → audio | **Not yet** — events are exposed to code only. |
+| Timeline UI | **Partial** — transform-clip authoring with scrub; no bezier tangents, no bone-graph curve editing, no IK. |
+| Import UI | **Done** — GLB import writes clips automatically; **Assets ▸ Import Animations From Selected Model…** re-imports and wires an `AnimatorComponent`; inspector edits clip list, state machine, cross-fade, root motion. |
+| Neon Runner 2D template | **Done** — parallax layer stack, baked `NeonRun` clip, gravity/jump/dash controller, HUD, collectibles, particles. |
+| Crystal Valley 3D template | **Done** — generated rigged GLB imported through the real pipeline, two clips, animated `Warden` with `AnimatorComponent`, orbit camera script, terrain + crystals + lighting. |
+| Crimson Dune open-world driving (v4.2) | **Removed** — template, runtime, generator, vehicle simulation and tests deleted; `README.md` and this document no longer advertise it. |
+
+### Animation roadmap
+1. GPU skinning: bone matrix texture/UBO + `DefaultShader` provider extension.
+2. Morph target rendering + blend-shape weights on `MeshRendererComponent`.
+3. Animation event routing to `AudioSourceComponent` and script callbacks.
+4. Bone-mask/avatar editor and 2-bone IK handles in the timeline.
+5. Blender-style curve tangents for authored clips.

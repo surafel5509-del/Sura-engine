@@ -34,7 +34,6 @@ import com.suraengine.editor.workspace.EditorWorkspace
 import com.suraengine.runtime.gdx.assets.GdxAssetCache
 import com.suraengine.runtime.gdx.audio.GdxAudioEngine
 import com.suraengine.runtime.gdx.ecs.AshleyEcsBridge
-import com.suraengine.runtime.gdx.game.DrivingRuntime
 import com.suraengine.runtime.gdx.input.GdxControllerBridge
 import com.suraengine.runtime.gdx.physics.Box2DPhysicsWorld
 import com.suraengine.runtime.gdx.rendering.Scene2DHudOverlay
@@ -115,7 +114,6 @@ class SuraGdxApplication(
     private var scriptCameraPos = Vector3(0f, 4f, 12f)
     private var scriptHudText: String? = null
     private var scriptHudTextAge = 0f
-    private lateinit var drivingRuntime: DrivingRuntime
     private var importSettingsRoot: java.nio.file.Path? = null
     private var importSettingsStore: TextureImportSettingsStore? = null
 
@@ -135,7 +133,6 @@ class SuraGdxApplication(
         hudOverlay = Scene2DHudOverlay(assetCache, inputSnapshot)
         physics2D = Box2DPhysicsWorld()
         physics3D = PhysicsWorld3D()
-        drivingRuntime = DrivingRuntime()
         ecsBridge = AshleyEcsBridge(workspace.console)
         transitionShapes = ShapeRenderer()
 
@@ -167,7 +164,6 @@ class SuraGdxApplication(
                 physics2D.rebuildFromScene(rtScene)
                 scriptCameraActive = false
                 scriptHudText = null
-                drivingRuntime.startIfPresent(rtScene)
                 ecsBridge.startSession(
                     project = workspace.activeProject,
                     scene = rtScene,
@@ -217,7 +213,6 @@ class SuraGdxApplication(
                 physics3D.clear()
                 scriptCameraActive = false
                 scriptHudText = null
-                drivingRuntime.stop()
                 inputSnapshot.clearAll()
             }
         }
@@ -259,11 +254,6 @@ class SuraGdxApplication(
                 physics2D.step(scene, fixedDt)
                 physics3D.step(scene, fixedDt)
                 ecsBridge.update(fixedDt)
-                if (drivingRuntime.isActive && drivingRuntime.step(fixedDt, inputSnapshot, scene)) {
-                    // Driving HUD is refreshed every fixed step from the live simulation.
-                    scriptHudText = drivingRuntime.hud()
-                    scriptHudTextAge = 0f
-                }
             }
         }
 
@@ -419,19 +409,6 @@ class SuraGdxApplication(
         }
 
         val aspect = if (Gdx.graphics.height > 0) Gdx.graphics.width.toFloat() / Gdx.graphics.height.toFloat() else 16f / 9f
-
-        // Open-world driving chase camera.
-        if (!useEditorCamera && drivingRuntime.isActive) {
-            val pos = drivingRuntime.cameraPosition()
-            val target = drivingRuntime.cameraLookAt()
-            camera3D.near = 0.25f
-            camera3D.far = 1400f
-            camera3D.position.set(pos.x, pos.y, pos.z)
-            camera3D.up.set(Vector3.Y)
-            camera3D.lookAt(target.x, target.y, target.z)
-            camera3D.update()
-            return
-        }
 
         // Script-driven 3D camera (chase cam from scene.setCamera3D) wins in GAME / PLAY.
         if (!useEditorCamera && scriptCameraActive) {

@@ -630,6 +630,8 @@ class SuraEngineCoreTest {
             val cases = listOf(
                 Triple(ProjectTemplate.ZOMBIE_SHOOTER_2D, "DeadZoneScripts", 4),
                 Triple(ProjectTemplate.CAR_RACING_3D, "ApexDriftScripts", 1),
+                Triple(ProjectTemplate.NEON_RUNNER_2D, "NeonRunnerScripts", 1),
+                Triple(ProjectTemplate.CRYSTAL_VALLEY_3D, "CrystalValleyScripts", 2),
             )
             var compiledCount = 0
             for ((template, name, minScripts) in cases) {

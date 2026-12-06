@@ -403,4 +403,142 @@ public class $className extends SuraBehaviour {
     }
 }
 """.trimIndent()
+
+    /** 2D endless runner: auto-scrolling speed, jump arc, dash and animation-speed coupling. */
+    fun neonRunnerController(className: String = "NeonRunnerController"): String = """
+package scripts;
+
+import com.suraengine.runtime.SuraBehaviour;
+
+public class $className extends SuraBehaviour {
+    public float runSpeed = 5.2f;
+    public float jumpPower = 13.0f;
+    public float gravity = 30.0f;
+    public float vy = 0.0f;
+    public boolean grounded = true;
+    public float distance = 0.0f;
+    public float score = 0.0f;
+    public float groundY = -2.2f;
+
+    @Override
+    public void onStart() {
+        animator.resume();
+        log("NeonRunner2D ready: A/D or Left/Right to strafe, SPACE to jump, ACT for dash.");
+    }
+
+    @Override
+    public void onUpdate(float dt) {
+        runSpeed += dt * 0.16f;
+        distance += runSpeed * dt;
+        score += runSpeed * dt * 0.5f;
+
+        // The baked run clip is a single loop; playback speed follows the actual run speed so the
+        // legs never skate. This is the runtime animation hook the inspector exposes.
+        animator.setSpeed(0.75f + runSpeed * 0.09f);
+
+        float steer = input.getAxisX();
+        if (Math.abs(steer) > 0.01f) {
+            transform.translate(steer * 4.2f * dt, 0.0f, 0.0f);
+        }
+
+        vy -= gravity * dt;
+        transform.translate(0.0f, vy * dt, 0.0f);
+        if (transform.getY() <= groundY) {
+            transform.setPosition(transform.getX(), groundY, 0.0f);
+            vy = 0.0f;
+            grounded = true;
+        }
+
+        if (input.isJumpPressed() && grounded) {
+            vy = jumpPower;
+            grounded = false;
+            audio.play();
+        }
+
+        if (input.isActionPressed()) {
+            transform.translate(runSpeed * dt * 5.0f, 0.0f, 0.0f);
+        }
+
+        float px = transform.getX();
+        if (px > 6.0f) {
+            transform.setPosition(-6.0f, transform.getY(), 0.0f);
+        }
+        if (px < -6.0f) {
+            transform.setPosition(6.0f, transform.getY(), 0.0f);
+        }
+
+        scene.setHudText("DISTANCE " + Math.floor(distance) + " M | SCORE " + Math.floor(score) + " | SPEED " + Math.floor(runSpeed * 10.0f) / 10.0f);
+    }
+}
+""".trimIndent()
+
+    /** 3D animated character demo: locomotion, gravity, jump and named animation clips. */
+    fun wardenController3D(className: String = "WardenController3D"): String = """
+package scripts;
+
+import com.suraengine.runtime.SuraBehaviour;
+
+public class $className extends SuraBehaviour {
+    public float moveSpeed = 3.4f;
+    public float turnSpeed = 120.0f;
+    public float jumpPower = 6.2f;
+    public float gravity = 18.0f;
+    public float vy = 0.0f;
+    public boolean grounded = true;
+    public float waveTimer = 0.0f;
+    public String currentClip = "Idle";
+
+    @Override
+    public void onStart() {
+        animator.play("Idle");
+        log("CrystalValley3D: W/S move, A/D turn, SPACE jump, ACT wave. Clips: Idle + Wave.");
+    }
+
+    @Override
+    public void onUpdate(float dt) {
+        float move = input.getAxisY();
+        float turn = input.getAxisX();
+
+        if (Math.abs(turn) > 0.01f) {
+            transform.rotate(0.0f, -turn * turnSpeed * dt, 0.0f);
+        }
+
+        if (Math.abs(move) > 0.01f) {
+            transform.moveForward3D(move * moveSpeed * dt);
+            animator.setSpeed(1.0f + Math.abs(move));
+        } else {
+            animator.setSpeed(1.0f);
+        }
+
+        vy -= gravity * dt;
+        transform.translate(0.0f, vy * dt, 0.0f);
+        if (transform.getY() <= 0.0f) {
+            transform.setPosition(transform.getX(), 0.0f, transform.getZ());
+            vy = 0.0f;
+            grounded = true;
+        }
+
+        if (input.isJumpPressed() && grounded) {
+            vy = jumpPower;
+            grounded = false;
+            audio.play();
+        }
+
+        if (input.isActionPressed() && waveTimer <= 0.0f) {
+            waveTimer = 1.6f;
+            animator.play("Wave");
+            currentClip = "Wave";
+        }
+        if (waveTimer > 0.0f) {
+            waveTimer -= dt;
+            if (waveTimer <= 0.0f) {
+                animator.play("Idle");
+                currentClip = "Idle";
+            }
+        }
+
+        scene.setHudText("CLIP " + animator.getClipName() + " | X " + Math.floor(transform.getX()) + " Z " + Math.floor(transform.getZ()));
+    }
+}
+""".trimIndent()
 }

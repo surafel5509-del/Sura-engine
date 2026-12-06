@@ -1,5 +1,6 @@
 package com.suraengine.core.assets.gltf
 
+import com.suraengine.core.animation3d.AnimationLibrary3D
 import com.suraengine.core.serialization.JsonCodec
 import com.suraengine.core.serialization.JsonValue
 import java.nio.charset.StandardCharsets
@@ -295,6 +296,9 @@ data class GlbImportResult(
     val manifestRelativePath: String,
     val texturesWritten: Int,
     val elapsedMs: Long,
+    /** Project-relative `.suraanim3d.json` files written for this model's glTF animations. */
+    val animationClipPaths: List<String> = emptyList(),
+    val animationReport: String = "",
 ) {
     val diagnostics: List<GlbDiagnostic> get() = asset.diagnostics
     val hasErrors: Boolean get() = asset.errorCount > 0
@@ -303,6 +307,11 @@ data class GlbImportResult(
         append("Imported ${asset.name} → $modelRelativePath\n")
         append(asset.summary())
         if (texturesWritten > 0) append("\n$texturesWritten embedded textures extracted")
+        if (animationClipPaths.isNotEmpty()) {
+            append("\n${animationClipPaths.size} animation clip(s) imported:")
+            animationClipPaths.forEach { append("\n  ").append(it) }
+        }
+        if (animationReport.isNotBlank()) append("\n").append(animationReport)
         if (diagnostics.isNotEmpty()) {
             append("\n${diagnostics.size} diagnostic(s):")
             diagnostics.take(12).forEach { append("\n  ").append(it.format()) }
@@ -372,6 +381,25 @@ object GlbImporter {
         val manifestRelative = "$folder/$baseName${GlbImportManifest.FILE_SUFFIX}"
         GlbManifestStore(projectRoot).save(modelRelative, manifest)
 
+        // ---- Animation import: glTF clips → editable engine clip assets -----------------------
+        var clipPaths: List<String> = emptyList()
+        var animationReport = ""
+        if (options.importAnimations && asset.animations.isNotEmpty()) {
+            runCatching {
+                val library = AnimationLibrary3D()
+                val result = library.importFromModel(projectRoot, asset, prefix = baseName)
+                clipPaths = library.assets.map { it.relativePath }
+                animationReport = result.report.summary()
+                if (result.report.warnings.isNotEmpty()) {
+                    manifest.diagnostics += result.report.warnings.map { "ANIM_IMPORT_WARNING: $it" }
+                }
+                manifest.animationsImported = result.clips.isNotEmpty()
+                manifest.defaultAnimation = result.clips.firstOrNull()?.name.orEmpty()
+            }.onFailure { ex ->
+                manifest.diagnostics += "ANIM_IMPORT_ERROR: ${ex.message}"
+            }
+        }
+
         return GlbImportResult(
             asset = asset,
             manifest = manifest,
@@ -379,6 +407,8 @@ object GlbImporter {
             manifestRelativePath = manifestRelative,
             texturesWritten = texturesWritten,
             elapsedMs = System.currentTimeMillis() - started,
+            animationClipPaths = clipPaths,
+            animationReport = animationReport,
         )
     }
 

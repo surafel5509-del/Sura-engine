@@ -23,6 +23,10 @@ import com.suraengine.android.platform.DeviceTuner
 import com.suraengine.android.storage.SafAssetImporter
 import com.suraengine.android.ui.*
 import com.suraengine.core.animation.AnimationAuthoring
+import com.suraengine.core.animation3d.AnimationLibrary3D
+import com.suraengine.core.assets.gltf.GlbReader
+import com.suraengine.core.components.AnimatorComponent
+import com.suraengine.core.components.MeshRendererComponent
 import com.suraengine.core.assets.gltf.GlbSeverity
 import com.suraengine.core.animation.TrackTargetProperty
 import com.suraengine.core.assets.AssetCategory
@@ -104,6 +108,56 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 workspace.console.error(LogCategory.ASSETS, "Failed to read selected file from SAF.")
             }
         }
+    }
+
+    /**
+     * Imports every animation clip of the selected object's GLB into the project as editable
+     * `.suraanim3d.json` assets and wires them onto the object's AnimatorComponent.
+     */
+    private fun importAnimationsFromSelectedModel() {
+        val project = workspace.activeProject
+        val go = workspace.primarySelectedObject
+        if (project == null || go == null) {
+            workspace.console.warn(LogCategory.ANIMATION, "Select an object with an imported GLB model first.")
+            return
+        }
+        val mesh = go.getComponent<MeshRendererComponent>()
+        val modelPath = mesh?.modelAssetPath.orEmpty()
+        if (!modelPath.endsWith(".glb", ignoreCase = true) && !modelPath.endsWith(".gltf", ignoreCase = true)) {
+            workspace.console.warn(LogCategory.ANIMATION, "'${go.name}' has no GLB model (selected model: '$modelPath').")
+            return
+        }
+        val file = runCatching { project.rootDir.resolve(modelPath) }.getOrNull()
+        if (file == null || !java.nio.file.Files.exists(file)) {
+            workspace.console.error(LogCategory.ANIMATION, "Model file not found: $modelPath")
+            return
+        }
+        val asset = runCatching {
+            GlbReader.read(java.nio.file.Files.readAllBytes(file), file.fileName.toString())
+        }.onFailure { ex ->
+            workspace.console.error(LogCategory.ANIMATION, "Could not read '$modelPath': ${ex.message}")
+        }.getOrNull() ?: return
+        if (asset.animations.isEmpty()) {
+            workspace.console.info(LogCategory.ANIMATION, "'$modelPath' has no glTF animations to import.")
+            return
+        }
+        val prefix = file.fileName.toString().substringBeforeLast('.')
+        val library = AnimationLibrary3D()
+        val result = library.importFromModel(project.rootDir, asset, prefix = prefix)
+        val animator = go.getComponent<AnimatorComponent>()
+            ?: AnimatorComponent().also { go.addComponent(it) }
+        animator.skeletalClipPaths = library.assets.map { it.relativePath }
+        animator.defaultClipName = result.clips.firstOrNull()?.name.orEmpty()
+        animator.playOnAwake = true
+        animator.isPlaying = true
+        workspace.markDirty("Imported ${result.clips.size} animation clip(s)")
+        refreshInspectorUi()
+        refreshAssetsUi()
+        workspace.console.success(
+            LogCategory.ANIMATION,
+            "Imported ${result.clips.size} clip(s) from ${asset.name} → ${library.assets.joinToString { it.relativePath }}",
+        )
+        result.report.warnings.forEach { workspace.console.warn(LogCategory.ANIMATION, it) }
     }
 
     /** SURA STUDIO v4.1: native GLB import (SAF picker → validate → preview → project import). */
@@ -336,6 +390,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 8, 7, "Import GLB Model (glTF 2.0)...")
                 menu.add(0, 9, 8, "Graphics Preset: ${workspace.settings.graphics.preset}${if (workspace.settings.graphics.autoPreset) " (auto)" else ""}")
                 menu.add(0, 10, 9, "Auto-Tune Graphics For This Device")
+                menu.add(0, 11, 10, "Import Animations From Selected Model…")
                 setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> openProjectHub()
@@ -348,6 +403,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         8 -> safImportGlbLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "model/gltf+json", "*/*"))
                         9 -> cycleGraphicsPreset()
                         10 -> autoTuneGraphicsForDevice()
+                        11 -> importAnimationsFromSelectedModel()
                     }
                     true
                 }

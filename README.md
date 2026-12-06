@@ -1,10 +1,10 @@
 <p align="center"><img src="docs/logo.png" alt="SURA STUDIO" width="168"></p>
 
-# SURA STUDIO v4.1 “Unity Mobile” — A Product-Grade Android 3D Game Engine
+# SURA STUDIO v5.0 “Animated” — A Product-Grade Android 3D Game Engine
 
 **SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
 
-v4.0 lifts that foundation into a **Unity Mobile** release: a **hardware OpenGL ES 3.0 context** with `GL30` capability detection, frustum culling plus shadow-distance/draw-distance budgets on every instance, a **Unity-style texture import pipeline** (`Assets/ImportSettings.json` per-asset filter / wrap / mip / max-size / compression / sprite mode, hot-reloaded in the viewport), a **3D transform animation authoring** stack (multi-channel clips, full-pose keying, scrub preview, `.suraanim.json` assets), a **redrawn Unity-grey editor theme**, and a **studio splash screen with its own emblem**.
+v5.0 lifts that foundation into an **animation-first** release: a full 3D skeletal animation system with clip import, cross-fading state machines, retargeting and CPU skinning (this document’s *3D Animation System* section), two new animation-first templates, and the removal of the v4.2 open-world driving experiment. v4.0 delivered a **Unity Mobile** release: a **hardware OpenGL ES 3.0 context** with `GL30` capability detection, frustum culling plus shadow-distance/draw-distance budgets on every instance, a **Unity-style texture import pipeline** (`Assets/ImportSettings.json` per-asset filter / wrap / mip / max-size / compression / sprite mode, hot-reloaded in the viewport), a **3D transform animation authoring** stack (multi-channel clips, full-pose keying, scrub preview, `.suraanim.json` assets), a **redrawn Unity-grey editor theme**, and a **studio splash screen with its own emblem**.
 
 ---
 
@@ -26,7 +26,7 @@ v4.0 lifts that foundation into a **Unity Mobile** release: a **hardware OpenGL 
 |  [🖼 hero.png]       | [Console] [Animator] [Profiler] [Build] [Files]   | Rigidbody2D/Collider2D |
 |  [🖼 terrain.png]    | [INFO] Ready · 60 FPS Sparkline · Tex VRAM KB     | [  Add Component  +  ] |
 +----------------------+---------------------------------------------------+------------------------+
-| ● Ready · 14 Objects · Selected: Player                        SURA STUDIO v4.1.0 · GLES 3.0 · Build Android |
+| ● Ready · 14 Objects · Selected: Player                        SURA STUDIO v5.0.0 · GLES 3.0 · Build Android |
 +---------------------------------------------------------------------------------------------------+
 ```
 
@@ -68,16 +68,84 @@ Color palette (v4.0 Unity-class greys): `#2B2B2B` window, `#333333` chrome, `#38
 
 ---
 
-## Crimson Dune — Open-World Driving Game (v4.2)
+## 3D Animation System (v5.0)
 
-A complete playable driving game ships as a project template: **File ▸ New Project ▸ “Crimson Dune — Open World Driving”**, then press **▶ Play**.
+SURA STUDIO v5.0 ships a **skeletal animation system with a real import pipeline**, not just an
+inspector field. Everything below is engine code in this repository and runs in the editor viewport
+and in PLAY mode.
 
-- **World** — `OpenWorldGenerator` builds a deterministic 1.8 km seamless map from low-poly primitives: city centre with towers and a plaza, three villages with pitched-roof houses, a ring road, a four-lane highway with guard rails, two river bridges, a tunnel mouth, forest belt, desert dunes and rocks, beach with palms, a river, gas station (canopy + pumps + shop), repair shop, garage showroom, parking lot, 24 streetlights and junction signs. ~330 objects, all shared primitive meshes — no binary assets, no loading screens.
-- **Vehicle physics** (`VehicleSimulator`) — engine torque curve, 6-speed auto/manual gearbox with ratios and final drive, traction-limited wheel force (wheel spin), aerodynamic drag + downforce, rolling resistance, brakes and handbrake, weight transfer, tyre-grip budget that splits cornering vs acceleration, drift angle and speed scrub, damage and fuel.
-- **Seven vehicles** with distinct mass, torque, gearing, grip, suspension and top speed: Apex GT, Vega X supercar, Metro Sedan, Ridge SUV, Dune Pickup, Trail Buggy, Classic V8 (110–420 km/h range).
-- **Surfaces** — asphalt, wet asphalt, gravel, dirt, sand and grass each change grip and rolling drag; rain wetness upgrades asphalt to wet asphalt automatically.
-- **Session systems** (`DrivingSession`) — 24-hour day/night clock with sun direction and sky presets, weather machine (clear/cloudy/rain/storm/fog) with visibility and grip effects, traffic AI on ring/highway/city lanes with car-following, red-light phases and player avoidance, missions (checkpoint race, time trial, drift challenge) with timers and cash/XP rewards, garage (cash, XP, purchases, paint, 4 upgrade lines), JSON save format.
-- **Runtime** — `DrivingRuntime` activates in PLAY mode when the scene has a `PlayerCar` object, feeds keyboard/touch input to the simulation, drives the car transform, applies a smoothed chase camera and renders the HUD: speed, gear, RPM, drift flag, fuel, damage, clock, weather, visibility, mission progress, cash and level.
+### Clip model — `com.suraengine.core.animation3d`
+- `AnimationClip3D` — pure-data clips: per-node TRS channels (`translation`, `rotation`, `scale`),
+  morph-weight channels, timeline events, loop and root-motion flags, JSON round-trip
+  (`Assets/Animations3D/<name>.suraanim3d.json`).
+- **Interpolation** — `STEP`, `LINEAR` (shortest-path quaternion normalisation) and full glTF
+  `CUBICSPLINE` Hermite tangents.
+- `Pose3D` / `Pose3DBlender` — pose snapshots, quaternion-correct cross-fades, additive layers and
+  bone masks (upper-body overlays).
+- `AnimationStateMachine` — states, cross-faded transitions, float parameters, exit-time gating,
+  clip events, plus a ready-made `locomotion(idle, walk, run)` builder. Serialised as
+  `Assets/Animations3D/<name>.states.json` via `AnimationStateMachineStore`.
+- `Skeleton3D` + `SkeletonPoseEvaluator` — parent-before-child bone hierarchy, rest pose, inverse
+  bind matrices (from glTF, or derived from the rest pose), world matrices and a skinning palette.
+- `CpuSkinner` — Joints_0/Weights_0 vertex deformation with rotation-correct normal transform.
+- `RootMotion3D` — root-bone displacement extraction for locomotion without foot sliding.
+- `AnimationRetargeter` — binds clips onto another rig by normalised bone names
+  (`mixamorig:Hips`, `Armature|Spine`, `Bip01 L Thigh` all collapse to `hips`/`spine`/`bip01 l thigh`).
+
+### Import system — models in, editable clips out
+- `GlbImporter` now converts every glTF animation into a project clip asset, writes
+  `Assets/Animations3D/animations.manifest.json`, and returns `animationClipPaths` plus a
+  human-readable import report. Unsupported channel paths are counted and reported, never dropped
+  silently (`ANIM_IMPORT_WARNING` / `ANIM_IMPORT_ERROR`).
+- `AnimationLibrary3D` — project clip library: import from a model, write/read clips, unique names,
+  manifest, tolerant loading (a broken clip is reported, the rest still load).
+- **Editor** — new menu action **Assets ▸ Import Animations From Selected Model…** imports the
+  selected GLB's clips, attaches an `AnimatorComponent` and fills its clip list.
+- **Inspector** — the Animator card gains 3D clip paths, state machine path, cross-fade seconds,
+  locomotion scale, root-motion toggle and root bone.
+
+### Playback
+- `Animation3DPlayer` (runtime-gdx) writes sampled poses onto the libGDX `ModelInstance` nodes and
+  calls `calculateTransforms()`, so skinning (CPU palette or GPU bone uniforms) deforms the mesh.
+  It runs in **EDIT and PLAY** — the viewport previews the rig while you scrub/animate.
+- Driven by `AnimatorComponent`: clip selection with cross-fades, speed, loop, play-on-awake,
+  measured locomotion speed → state machine `speed` parameter, optional root-motion write-back.
+- Script API: `animator.play("Wave")`, `animator.pause()`, `animator.resume()`,
+  `animator.setSpeed(1.4)`, `animator.setLoop(1)`, `animator.isPlaying()`, `animator.getClipName()`.
+
+### Known animation limits (honest list)
+- GPU skinning is still CPU-side (`CpuSkinner`) when a glTF skin is present; large rigs (>40k skinned
+  vertices) are the known budget.
+- Morph-weight channels are imported and stored but **not yet rendered**.
+- Clip events are exposed to code (`consumeEvents`) but not auto-wired to audio.
+- No 2-bone IK handles or bezier curve tangents in the timeline editor yet.
+
+---
+
+## Playable Templates
+
+**File ▸ New Project** offers eight starters. The two new v5.0 ones are animation-first:
+
+### Neon Runner 2D — Animated Endless Runner
+Parallax neon skyline, tiled ground, collectible shards, particle trail and a sprinter carrying a
+baked `NeonRun` transform clip (`Assets/Animations/NeonRun.suraanim.json`) that bobs and rocks the
+sprite. `NeonRunnerController.java` accelerates the world, couples clip playback speed to run speed,
+applies a real gravity/jump arc, a dash and a wrap-around screen, and prints distance/score/speed to
+the HUD. Press **▶ Play**.
+
+### Crystal Valley 3D — Animated Character
+Ships a **generated rigged GLB** (`DemoGlbFactory` → `warden_robot.glb`: box robot, shoulder
+pivots, `Idle` and `Wave` node-transform clips) which the template imports **through the normal
+pipeline** — so the project contains `Assets/Models/warden_robot.glb`, two
+`Assets/Animations3D/warden_robot_*.suraanim3d.json` clips and a manifest. The `Warden` object uses
+`MeshRendererComponent(CUSTOM_MODEL)` + `AnimatorComponent(skeletalClipPaths = …)`, and
+`WardenController3D.java` turns the robot with A/D, walks with W/S (feed-forward + clip speed), jumps
+with SPACE and plays `Wave` on ACT, while `OrbitCameraRig.java` circles the character with
+`scene.setCamera3D`. The valley adds a terrain plate, six emissive crystals, moonlight and a point
+light. Press **▶ Play**.
+
+Crimson Dune’s open-world driving template and its runtime were removed in v5.0 (see
+`docs/LIMITATIONS_AND_ROADMAP.md` §6).
 
 ---
 

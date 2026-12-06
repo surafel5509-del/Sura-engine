@@ -42,6 +42,7 @@ import com.suraengine.editor.viewport.ToolMode
 import com.suraengine.editor.viewport.ViewportShadingMode
 import com.suraengine.runtime.gdx.assets.CpuSkinner
 import com.suraengine.runtime.gdx.assets.GdxAssetCache
+import com.suraengine.runtime.gdx.assets.Animation3DPlayer
 import com.suraengine.runtime.gdx.assets.GlbAnimationPlayer
 import kotlin.math.PI
 import kotlin.math.cos
@@ -77,6 +78,12 @@ class SceneRenderer3D(
         val animController: AnimationController?,
         val glbPlayer: GlbAnimationPlayer? = null,
         val glbSkinner: CpuSkinner? = null,
+        /** Engine-driven skeletal player (AnimatorComponent + .suraanim3d clips). */
+        val anim3D: Animation3DPlayer? = null,
+        /** Clip name last known to be requested by the AnimatorComponent. */
+        var requestedClip: String? = null,
+        /** Previous frame world position, used to derive locomotion speed for state machines. */
+        var lastPosition: Vector3? = null,
     )
 
     private val instanceCache = LinkedHashMap<String, CachedInstance>()
@@ -299,7 +306,44 @@ class SceneRenderer3D(
                     }
                 }
                 val glbSkinner = glb?.takeIf { it.skinned.isNotEmpty() }?.let { CpuSkinner(it) }
-                CachedInstance(modelKey, inst, anim, glbPlayer, glbSkinner).also { instanceCache[go.id] = it }
+                // Engine animation system: takes over from the raw glTF player when the object owns
+                // AnimatorComponent clip assets (cross-fades, state machine, root motion).
+                val animator = go.getComponent<com.suraengine.core.components.AnimatorComponent>()
+                    ?.takeIf { it.enabled && it.hasSkeletalClips }
+                val anim3D = if (animator != null) {
+                    val clips = assetCache.getAnimationClips3D(animator.skeletalClipPaths)
+                    if (clips.isEmpty()) {
+                        null
+                    } else {
+                        Animation3DPlayer(clips, inst).apply {
+                            speed = animator.speed
+                            loop = animator.loop
+                            setRootMotionBone(animator.rootMotionBone)
+                            val machine = if (animator.stateMachinePath.isNotBlank()) {
+                                com.suraengine.core.animation3d.AnimationStateMachineStore.load(
+                                    assetCache.projectDirectory()?.resolve(animator.stateMachinePath),
+                                    clips,
+                                )
+                            } else {
+                                Animation3DPlayer.locomotionMachine(clips)
+                            }
+                            if (machine != null) useStateMachine(machine)
+                            val requested = animator.defaultClipName.takeIf { it.isNotBlank() }
+                            if (requested != null && machine == null) play(requested)
+                            if (animator.playOnAwake) resume() else pause()
+                        }
+                    }
+                } else {
+                    null
+                }
+                CachedInstance(
+                    key = modelKey,
+                    instance = inst,
+                    animController = anim,
+                    glbPlayer = if (anim3D != null) null else glbPlayer,
+                    glbSkinner = if (anim3D != null) null else glbSkinner,
+                    anim3D = anim3D,
+                ).also { instanceCache[go.id] = it }
             }
 
             val wt = scene.getWorldTransform(go.id)
@@ -347,6 +391,45 @@ class SceneRenderer3D(
             cached.glbPlayer?.let { player ->
                 player.update(deltaSeconds, cached.instance)
                 cached.glbSkinner?.update(cached.instance)
+            }
+
+            // Engine animation system (AnimatorComponent) — edit-mode preview and PLAY playback.
+            cached.anim3D?.let { player ->
+                val animator = go.getComponent<com.suraengine.core.components.AnimatorComponent>()
+                if (animator != null) {
+                    player.speed = animator.speed
+                    player.loop = animator.loop
+                    if (animator.isPlaying && !player.playing && animator.playOnAwake) player.resume()
+                    val requested = animator.defaultClipName.takeIf { it.isNotBlank() }
+                    if (requested != null && requested != cached.requestedClip && player.hasClip(requested) && player.machine == null) {
+                        player.play(requested, animator.crossFadeSeconds)
+                        cached.requestedClip = requested
+                    }
+                    if (player.machine != null) {
+                        // Locomotion hook: measured horizontal speed feeds the state machine's
+                        // `speed` parameter, so idle → walk → run happens automatically.
+                        val previous = cached.lastPosition
+                        val speed = if (previous != null && deltaSeconds > 0.0001f) {
+                            kotlin.math.hypot(wt.position.x - previous.x, wt.position.z - previous.z) / deltaSeconds
+                        } else {
+                            0f
+                        }
+                        player.setStateMachineParameter("speed", speed * animator.locomotionSpeedScale)
+                        cached.lastPosition = Vector3(wt.position.x, wt.position.y, wt.position.z)
+                    }
+                }
+                player.update(deltaSeconds)
+                if (animator != null && animator.applyRootMotion) {
+                    val (dx, dz) = player.consumeRootMotion()
+                    if (dx != 0f || dz != 0f) {
+                        val t = go.transform
+                        t.position = com.suraengine.core.math.Vec3(
+                            t.position.x + dx * t.scale.x,
+                            t.position.y,
+                            t.position.z + dz * t.scale.z,
+                        )
+                    }
+                }
             }
 
             out[go.id] = cached.instance to mesh

@@ -7,11 +7,12 @@ import com.suraengine.core.animation.TrackTargetProperty
 import com.suraengine.core.assets.BuiltInAssetPackGenerator
 import com.suraengine.core.components.*
 import com.suraengine.core.engine.DimensionMode
+import com.suraengine.core.assets.gltf.DemoGlbFactory
+import com.suraengine.core.assets.gltf.GlbImporter
 import com.suraengine.core.math.ColorRgba
 import com.suraengine.core.math.Vec2
 import com.suraengine.core.math.Vec3
 import com.suraengine.core.scene.Scene
-import com.suraengine.core.world.OpenWorldGenerator
 import com.suraengine.core.scripting.ScriptTemplates
 import com.suraengine.core.serialization.JsonCodec
 import com.suraengine.core.serialization.JsonValue
@@ -43,10 +44,15 @@ enum class ProjectTemplate(val displayName: String, val defaultMode: DimensionMo
         DimensionMode.MODE_3D,
         "Flagship 3D racer: rigidbody GT coupe, chase camera, nitro boost pads, stunt ramp, neon city, spatial engine audio & HUD.",
     ),
-    OPEN_WORLD_DRIVING(
-        "Crimson Dune — Open World Driving",
+    NEON_RUNNER_2D(
+        "Neon Runner 2D — Animated Endless Runner",
+        DimensionMode.MODE_2D,
+        "Animated 2D runner: parallax neon skyline, animated sprinter with a looping run clip, auto-scroll speed, jump arc, dash and HUD.",
+    ),
+    CRYSTAL_VALLEY_3D(
+        "Crystal Valley 3D — Animated Character",
         DimensionMode.MODE_3D,
-        "Open-world driving game: 1.8 km seamless low-poly map (city, villages, highway, forest, desert, beach, bridges, tunnels), realistic vehicle physics, traffic, day/night & weather, missions and garage progression.",
+        "Animated 3D scene: an imported rigged GLB robot playing Idle/Wave skeletal clips, terrain, glowing crystals, lights and a third-person script.",
     ),
 }
 
@@ -57,7 +63,7 @@ data class ProjectConfig(
     var versionName: String = "1.0.0",
     var versionCode: Int = 1,
     var schemaVersion: Int = CURRENT_SCHEMA_VERSION,
-    var engineVersion: String = "3.0.0",
+    var engineVersion: String = "5.0.0",
     var defaultDimensionMode: DimensionMode = DimensionMode.MODE_2D,
     var startupScenePath: String = "Scenes/MainScene.surascene.json",
     var orientation: String = "landscape",
@@ -1068,121 +1074,288 @@ class ProjectManager(private val workspaceRoot: Path) {
                     ),
                 )
             }
-            ProjectTemplate.OPEN_WORLD_DRIVING -> {
-                scene.name = "CrimsonDune"
-                scene.clearColor = ColorRgba.fromHex("#8EB7D8")
-                scene.gravity3D = Vec3(0f, -9.81f, 0f)
-                scene.skyPreset = SkyPreset.SUNNY_DAY
-                scene.fogEnabled = true
-                scene.fogColor = ColorRgba.fromHex("#C7D6E3")
-                scene.fogStart = 220f
-                scene.fogEnd = 900f
+            ProjectTemplate.NEON_RUNNER_2D -> {
+                scene.name = "NeonRunner"
+                scene.gravity2D = Vec2(0f, -30f)
+                scene.clearColor = ColorRgba.fromHex("#120A2A")
 
                 scene.createObject(
-                    name = "Sun",
+                    name = "Main Camera",
+                    position = Vec3(0.4f, 0.2f, 10f),
                     components = listOf(
-                        LightComponent(
-                            lightType = LightType.DIRECTIONAL,
-                            color = ColorRgba.fromHex("#FFF3DA"),
-                            intensity = 1.25f,
-                            castShadows = true,
+                        CameraComponent(
+                            projection = CameraProjection.ORTHOGRAPHIC,
+                            orthographicSize = 9.2f,
+                            clearColor = ColorRgba.fromHex("#120A2A"),
                         ),
-                        TransformComponent(rotationEuler = Vec3(-48f, -32f, 0f)),
                     ),
                 )
                 scene.createObject(
-                    name = "Drive Camera",
-                    position = Vec3(0f, 6f, 14f),
+                    name = "Directional Light",
+                    position = Vec3(2f, 6f, 2f),
                     components = listOf(
-                        CameraComponent(projection = CameraProjection.PERSPECTIVE, fieldOfView = 62f, nearClip = 0.2f, farClip = 1200f),
+                        LightComponent(lightType = LightType.DIRECTIONAL, color = ColorRgba.fromHex("#FFE3FF"), intensity = 1.05f),
                     ),
                 )
 
-                // The runtime driving system (DrivingRuntime) takes over this object in PLAY mode.
-                // No Rigidbody3DComponent: the vehicle model owns the transform, so gravity/physics
-                // must not fight it every frame.
-                val playerCar = scene.createObject(
-                    name = "PlayerCar",
-                    position = Vec3(0f, 0.45f, 0f),
+                // Parallax skyline + scanline glow behind the play field.
+                scene.createObject(
+                    name = "SkylineBack",
+                    position = Vec3(0.5f, 0.55f, 0f),
                     components = listOf(
-                        TransformComponent(position = Vec3(0f, 0.45f, 0f)),
-                        MeshRendererComponent(
-                            primitiveType = PrimitiveMeshType.BOX,
-                            diffuseColor = ColorRgba.fromHex("#E23B32"),
-                            metallic = 0.45f,
-                            roughness = 0.28f,
-                            specularColor = ColorRgba.fromHex("#E8E8E8"),
+                        ParallaxComponent(
+                            textureAssetPath = "Assets/Textures/Environment/bg_sky_mountains.png",
+                            scrollFactorX = 0.18f,
+                            scrollFactorY = 0f,
+                            repeatX = true,
+                            sortingOrder = -40,
                         ),
                     ),
                 )
-                // Wheels are children of the car, so they follow it in PLAY mode.
-                listOf(
-                    "Wheel_FL" to Vec3(-0.85f, -0.12f, -1.15f),
-                    "Wheel_FR" to Vec3(0.85f, -0.12f, -1.15f),
-                    "Wheel_RL" to Vec3(-0.85f, -0.12f, 1.15f),
-                    "Wheel_RR" to Vec3(0.85f, -0.12f, 1.15f),
-                ).forEach { (name, offset) ->
-                    scene.createObject(
-                        name = name,
-                        parentId = playerCar.id,
-                        position = offset,
-                        components = listOf(
-                            TransformComponent(position = offset, scale = Vec3(0.34f, 0.34f, 0.34f)),
-                            MeshRendererComponent(
-                                primitiveType = PrimitiveMeshType.CYLINDER,
-                                diffuseColor = ColorRgba.fromHex("#1B1B1B"),
-                                roughness = 0.85f,
-                            ),
+                scene.createObject(
+                    name = "SkylineFront",
+                    position = Vec3(0.5f, 0.42f, 0f),
+                    components = listOf(
+                        ParallaxComponent(
+                            textureAssetPath = "Assets/Textures/Environment/bg_sky_mountains.png",
+                            scrollFactorX = 0.42f,
+                            scrollFactorY = 0f,
+                            repeatX = true,
+                            sortingOrder = -30,
                         ),
-                    )
-                }
+                    ),
+                )
 
-                // Generated low-poly world: city, villages, highway, forest, desert, beach, props.
-                for (prop in OpenWorldGenerator.generate(seed = 2026)) {
-                    scene.createObject(
-                        name = prop.name,
-                        position = prop.position,
-                        components = listOf(
-                            TransformComponent(
-                                position = prop.position,
-                                rotationEuler = Vec3(0f, prop.rotationYDegrees, 0f),
-                                scale = prop.scale,
-                            ),
-                            MeshRendererComponent(
-                                primitiveType = runCatching { PrimitiveMeshType.valueOf(prop.primitive) }
-                                    .getOrDefault(PrimitiveMeshType.BOX),
-                                diffuseColor = ColorRgba.fromHex(prop.colorHex),
-                                roughness = if (prop.tags.contains("road")) 0.92f else 0.62f,
-                                metallic = if (prop.tags.contains("water")) 0.1f else 0.05f,
-                            ),
+                // Neon ground strip, tiled to read as an endless track.
+                scene.createObject(
+                    name = "Ground",
+                    position = Vec3(0f, -3.0f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Terrain/terrain.png",
+                            width = 24f,
+                            height = 1.6f,
+                            sortingOrder = 1,
                         ),
-                    )
-                    val accent = prop.accentPrimitive
-                    val accentScale = prop.accentScale
-                    if (accent != null && accentScale != null) {
-                        val offset = prop.accentOffset ?: Vec3.ZERO
-                        val accentPos = Vec3(
-                            prop.position.x + offset.x,
-                            prop.position.y + offset.y,
-                            prop.position.z + offset.z,
-                        )
-                        scene.createObject(
-                            name = "${prop.name}_Top",
-                            position = accentPos,
-                            components = listOf(
-                                TransformComponent(position = accentPos, scale = accentScale),
-                                MeshRendererComponent(
-                                    primitiveType = runCatching { PrimitiveMeshType.valueOf(accent) }
-                                        .getOrDefault(PrimitiveMeshType.BOX),
-                                    diffuseColor = ColorRgba.fromHex(prop.accentColorHex ?: "#FFFFFF"),
-                                    roughness = 0.7f,
-                                ),
-                            ),
-                        )
+                        Collider2DComponent(shape = ColliderShape2D.BOX, size = Vec2(24f, 1.6f)),
+                    ),
+                ).also { it.tag = "Ground" }
+
+                // Animated runner: a procedural run clip baked to a project asset.
+                val runClip = AnimationClip(name = "NeonRun", durationSeconds = 0.7f, loop = true).apply {
+                    getOrCreateTrack(TrackTargetProperty.SCALE_Y).apply {
+                        upsertKeyframe(0.0f, 1.0f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.18f, 1.07f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.35f, 1.0f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.53f, 1.05f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.7f, 1.0f, InterpolationMode.EASE_IN_OUT)
+                    }
+                    getOrCreateTrack(TrackTargetProperty.ROTATION_Z).apply {
+                        upsertKeyframe(0.0f, 0f, InterpolationMode.LINEAR)
+                        upsertKeyframe(0.18f, 2.5f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.35f, 0f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.53f, -2.5f, InterpolationMode.EASE_IN_OUT)
+                        upsertKeyframe(0.7f, 0f, InterpolationMode.EASE_IN_OUT)
                     }
                 }
-            }
+                val runClipPath = "Assets/Animations/NeonRun.suraanim.json"
+                atomicWrite(project.resolve(runClipPath), AnimationSerializer.toJson(runClip))
 
+                val scriptPath = "Scripts/NeonRunnerController.java"
+                atomicWrite(project.resolve(scriptPath), ScriptTemplates.neonRunnerController("NeonRunnerController"))
+
+                scene.createObject(
+                    name = "Runner",
+                    position = Vec3(-1.6f, -2.2f, 0f),
+                    components = listOf(
+                        SpriteRendererComponent(
+                            textureAssetPath = "Assets/Textures/Characters/hero.png",
+                            width = 1.25f,
+                            height = 1.5f,
+                            sortingOrder = 10,
+                            filterMode = TextureFilterMode.NEAREST,
+                        ),
+                        AnimatorComponent(
+                            animationClipPath = runClipPath,
+                            defaultClipName = "NeonRun",
+                            speed = 1.2f,
+                            playOnAwake = true,
+                        ),
+                        AudioSourceComponent(audioAssetPath = "Assets/Audio/jump.wav", volume = 0.65f),
+                        ScriptComponent(scriptAssetPath = scriptPath, className = "NeonRunnerController"),
+                    ),
+                ).also { it.tag = "Player" }
+
+                // Collectible shards floating above the track.
+                for (i in 0 until 5) {
+                    scene.createObject(
+                        name = "Shard_${i + 1}",
+                        position = Vec3(-4.0f + i * 1.9f, 0.9f + (i % 2) * 0.5f, 0f),
+                        components = listOf(
+                            SpriteRendererComponent(
+                                textureAssetPath = "Assets/Textures/Props/coin.png",
+                                width = 0.62f,
+                                height = 0.62f,
+                                sortingOrder = 8,
+                                filterMode = TextureFilterMode.NEAREST,
+                            ),
+                            Collider2DComponent(shape = ColliderShape2D.CIRCLE, radius = 0.3f, isSensor = true),
+                        ),
+                    ).also { it.tag = "Collectible" }
+                }
+
+                scene.createObject(
+                    name = "NeonSparks",
+                    position = Vec3(-1.6f, -2.3f, 0f),
+                    components = listOf(
+                        ParticleEmitterComponent(
+                            maxParticles = 40,
+                            emissionRate = 14f,
+                            textureAssetPath = "Assets/Textures/VFX/particle_star.png",
+                            startSize = 0.22f,
+                            endSize = 0.03f,
+                        ),
+                    ),
+                )
+            }
+            ProjectTemplate.CRYSTAL_VALLEY_3D -> {
+                scene.name = "CrystalValley"
+                scene.gravity3D = Vec3(0f, -18f, 0f)
+                scene.clearColor = ColorRgba.fromHex("#0B1026")
+                scene.skyPreset = SkyPreset.GOLDEN_SUNSET
+                scene.fogEnabled = true
+                scene.fogColor = ColorRgba.fromHex("#3A2C5C")
+                scene.fogStart = 28f
+                scene.fogEnd = 120f
+
+                // ---- Real animation import: generate a rigged GLB, run the import pipeline ------
+                val glbBytes = DemoGlbFactory.buildBytes()
+                val glbImport = GlbImporter.import(project.rootDir, DemoGlbFactory.FILE_NAME, glbBytes)
+                val clipPaths = glbImport.animationClipPaths
+
+                scene.createObject(
+                    name = "Main Camera",
+                    position = Vec3(0f, 4.6f, 9.5f),
+                    components = listOf(
+                        CameraComponent(
+                            projection = CameraProjection.PERSPECTIVE,
+                            fieldOfView = 55f,
+                            nearClip = 0.1f,
+                            farClip = 400f,
+                            clearColor = ColorRgba.fromHex("#0B1026"),
+                        ),
+                    ),
+                )
+                scene.createObject(
+                    name = "Moonlight",
+                    position = Vec3(-8f, 14f, 6f),
+                    components = listOf(
+                        LightComponent(lightType = LightType.DIRECTIONAL, color = ColorRgba.fromHex("#BBD4FF"), intensity = 0.85f),
+                    ),
+                )
+                scene.createObject(
+                    name = "CrystalGlow",
+                    position = Vec3(4.5f, 3.2f, -2.5f),
+                    components = listOf(
+                        LightComponent(lightType = LightType.POINT, color = ColorRgba.fromHex("#5FE3FF"), intensity = 3.2f, range = 26f),
+                    ),
+                )
+
+                // Ground plate + ring of crystals (real meshes, not sprites).
+                scene.createObject(
+                    name = "ValleyFloor",
+                    position = Vec3(0f, -0.5f, 0f),
+                    components = listOf(
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.BOX,
+                            diffuseColor = ColorRgba.fromHex("#243353"),
+                            metallic = 0.1f,
+                            roughness = 0.85f,
+                        ),
+                        TransformComponent(scale = Vec3(26f, 1f, 26f)),
+                        Collider3DComponent(shape = ColliderShape3D.BOX, size = Vec3(26f, 1f, 26f)),
+                    ),
+                )
+                for (i in 0 until 6) {
+                    val angle = i * (Math.PI.toFloat() * 2f / 6f)
+                    scene.createObject(
+                        name = "Crystal_${i + 1}",
+                        position = Vec3(kotlin.math.cos(angle) * 6.5f, 1.2f, kotlin.math.sin(angle) * 6.5f),
+                        components = listOf(
+                            MeshRendererComponent(
+                                primitiveType = PrimitiveMeshType.PYRAMID,
+                                diffuseColor = ColorRgba.fromHex(if (i % 2 == 0) "#5FE3FF" else "#B77BFF"),
+                                metallic = 0.55f,
+                                roughness = 0.18f,
+                                emissiveColor = ColorRgba.fromHex("#1E6C8C"),
+                            ),
+                            TransformComponent(scale = Vec3(0.9f, 2.4f, 0.9f)),
+                        ),
+                    )
+                }
+
+                // ---- Animated hero: imported rig + AnimatorComponent + gameplay script ----------
+                val wardenScript = "Scripts/WardenController3D.java"
+                atomicWrite(project.resolve(wardenScript), ScriptTemplates.wardenController3D("WardenController3D"))
+
+                scene.createObject(
+                    name = "Warden",
+                    position = Vec3(0f, 0f, 0f),
+                    components = listOf(
+                        MeshRendererComponent(
+                            primitiveType = PrimitiveMeshType.CUSTOM_MODEL,
+                            modelAssetPath = glbImport.modelRelativePath,
+                            diffuseColor = ColorRgba.fromHex("#D08A38"),
+                            metallic = 0.35f,
+                            roughness = 0.55f,
+                        ),
+                        AnimatorComponent(
+                            animationClipPath = "",
+                            defaultClipName = "warden_robot_Idle",
+                            speed = 1f,
+                            loop = true,
+                            playOnAwake = true,
+                            skeletalClipPaths = clipPaths,
+                            crossFadeSeconds = 0.25f,
+                        ),
+                        AudioSourceComponent(audioAssetPath = "Assets/Audio/jump.wav", volume = 0.5f),
+                        ScriptComponent(scriptAssetPath = wardenScript, className = "WardenController3D"),
+                    ),
+                ).also { it.tag = "Player" }
+
+                scene.createObject(
+                    name = "OrbitCameraRig",
+                    position = Vec3(0f, 3.2f, 7.5f),
+                    components = listOf(
+                        ScriptComponent(
+                            scriptAssetPath = "Scripts/OrbitCameraRig.java",
+                            className = "OrbitCameraRig",
+                        ),
+                    ),
+                )
+                val orbitScript = "Scripts/OrbitCameraRig.java"
+                atomicWrite(
+                    project.resolve(orbitScript),
+                    ScriptTemplates.emptyBehaviour("OrbitCameraRig")
+                        .replace(
+                            "public float speed = 4.0f;",
+                            """
+                            public float orbitRadius = 7.4f;
+                            public float orbitHeight = 3.4f;
+                            public float angle = 0.0f;
+                            """.trimIndent(),
+                        )
+                        .replace(
+                            "// Update game logic each frame",
+                            """
+                            angle += dt * 0.35f;
+                            float cx = transform.getX() + Math.cos(angle) * orbitRadius;
+                            float cz = transform.getZ() + Math.sin(angle) * orbitRadius;
+                            scene.setCamera3D(cx, orbitHeight, cz, 0.0f, 1.2f, 0.0f);
+                            """.trimIndent(),
+                        ),
+                )
+            }
             ProjectTemplate.CAR_RACING_3D -> {
                 // ---- Environment: golden-hour coastal circuit -------------------
                 scene.applySkyPreset(SkyPreset.GOLDEN_SUNSET)

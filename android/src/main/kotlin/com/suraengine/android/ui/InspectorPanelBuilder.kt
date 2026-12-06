@@ -858,6 +858,45 @@ object InspectorPanelBuilder {
                     animRow.addView(checkRow("Loop", comp.loop) { comp.loop = it; workspace.markDirty("Anim loop"); onMutated() })
                     animRow.addView(checkRow("Auto Play", comp.playOnAwake) { comp.playOnAwake = it; workspace.markDirty("Anim awake"); onMutated() })
                     card.addView(animRow)
+
+                    // ---- 3D skeletal animation (imported .suraanim3d clips) -------------------
+                    if (comp.hasSkeletalClips) {
+                        card.addView(
+                            textRow("3D Clips", comp.skeletalClipPaths.joinToString("\n")) { value ->
+                                comp.skeletalClipPaths = value.split(',', '\n')
+                                    .map { it.trim() }
+                                    .filter { it.isNotBlank() }
+                                workspace.markDirty("3D clips")
+                                onMutated()
+                            },
+                        )
+                        card.addView(
+                            textRow("State Machine", comp.stateMachinePath) { value ->
+                                comp.stateMachinePath = value.trim()
+                                workspace.markDirty("State machine")
+                                onMutated()
+                            },
+                        )
+                        card.addView(
+                            floatPairRow("Crossfade (s)", comp.crossFadeSeconds, "Loco Scale", comp.locomotionSpeedScale) { fade, scale ->
+                                comp.crossFadeSeconds = fade.coerceIn(0f, 2f)
+                                comp.locomotionSpeedScale = scale.coerceIn(0f, 8f)
+                                workspace.markDirty("3D anim blend")
+                                onMutated()
+                            },
+                        )
+                        val skeletalRow = hRow()
+                        skeletalRow.addView(checkRow("Root Motion", comp.applyRootMotion) { comp.applyRootMotion = it; workspace.markDirty("Root motion"); onMutated() })
+                        skeletalRow.addView(checkRow("Playing", comp.isPlaying) { comp.isPlaying = it; workspace.markDirty("3D anim play"); onMutated() })
+                        card.addView(skeletalRow)
+                        card.addView(
+                            textRow("Root Bone", comp.rootMotionBone) { value ->
+                                comp.rootMotionBone = value.trim().ifBlank { "Hips" }
+                                workspace.markDirty("Root bone")
+                                onMutated()
+                            },
+                        )
+                    }
                 }
 
                 is ParallaxComponent -> {

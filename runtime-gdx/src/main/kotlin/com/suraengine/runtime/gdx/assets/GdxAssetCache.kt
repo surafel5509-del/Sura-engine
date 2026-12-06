@@ -20,6 +20,7 @@ import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.UBJsonReader
 import com.suraengine.core.components.PrimitiveMeshType
+import com.suraengine.core.animation3d.AnimationClip3D
 import com.suraengine.core.assets.TextureImportSettings
 import com.suraengine.core.assets.gltf.GlbAsset
 import com.suraengine.core.assets.gltf.GlbImportManifest
@@ -30,6 +31,7 @@ import com.suraengine.core.assets.gltf.GlbFormatException
 import com.suraengine.core.models.ProceduralMesh3D
 import com.suraengine.core.components.TextureFilterMode
 import com.suraengine.core.components.TextureWrapMode
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -60,6 +62,11 @@ class GdxAssetCache : Disposable {
         private set
     private val glbAssets = LinkedHashMap<String, GlbAsset>()
     private var manifestStore: GlbManifestStore? = null
+    /** Parsed 3D animation clips (`Assets/Animations3D/*.suraanim3d.json`), keyed by project path. */
+    private val animationClips3D = LinkedHashMap<String, AnimationClip3D>()
+    /** Human-readable reason the last 3D clip load failed (null when it succeeded). */
+    var lastClip3DError: String? = null
+        private set
     private val primitiveModels = LinkedHashMap<PrimitiveMeshType, Model>()
     private val fonts = LinkedHashMap<String, BitmapFont>()
 
@@ -70,6 +77,38 @@ class GdxAssetCache : Disposable {
 
     private var whitePixelTexture: Texture? = null
     private var defaultHudFont: BitmapFont? = null
+
+    /** Project directory the cache reads assets from (null until a project is opened). */
+    fun projectDirectory(): Path? = projectRoot
+
+    /**
+     * Loads an engine 3D clip from the project. Missing/malformed files return null and set
+     * [lastClip3DError] so the console can explain the failure instead of silently freezing.
+     */
+    fun getAnimationClip3D(relativePath: String): AnimationClip3D? {
+        animationClips3D[relativePath]?.let { return it }
+        val root = projectRoot ?: return null
+        val file = runCatching { root.resolve(relativePath) }.getOrNull() ?: return null
+        if (!Files.exists(file)) {
+            lastClip3DError = "Clip not found: $relativePath"
+            return null
+        }
+        val parsed = runCatching {
+            AnimationClip3D.fromJsonString(String(Files.readAllBytes(file), Charsets.UTF_8))
+        }.getOrElse { ex ->
+            lastClip3DError = "Clip '$relativePath' is invalid: ${ex.message}"
+            return null
+        }
+        animationClips3D[relativePath] = parsed
+        return parsed
+    }
+
+    fun getAnimationClips3D(paths: List<String>): List<AnimationClip3D> =
+        paths.mapNotNull { path -> getAnimationClip3D(path) }
+
+    fun invalidateAnimationClip(relativePath: String) {
+        animationClips3D.remove(relativePath)
+    }
 
     fun setProjectRoot(root: Path?) {
         if (projectRoot != root) {
@@ -519,6 +558,8 @@ class GdxAssetCache : Disposable {
         embeddedTextures.values.forEach { runCatching { it.dispose() } }
         embeddedTextures.clear()
         manifestStore?.invalidate()
+        animationClips3D.clear()
+        lastClip3DError = null
         fonts.values.forEach { it.dispose() }
         fonts.clear()
     }
