@@ -169,7 +169,7 @@ class RaceRuntime {
         if (input.respawnPressed) respawn(race)
         if (input.restartPressed) restart(race)
         if (input.modeTogglePressed) {
-            race.setMode(race.mode.next())
+            race.changeMode(race.mode.next())
             restart(race)
             statusLine = "MODE: ${race.mode.label} (${race.mode.laps} LAPS)"
         }

@@ -125,7 +125,7 @@ class RaceSession(
         lastEvent = null
     }
 
-    fun setMode(newMode: RaceMode) {
+    fun changeMode(newMode: RaceMode) {
         mode = newMode
         startCountdown()
     }
