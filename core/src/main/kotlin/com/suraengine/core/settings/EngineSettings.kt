@@ -95,7 +95,7 @@ data class EngineSettings(
 ) {
     companion object {
         const val ENGINE_NAME = "SURA STUDIO"
-        const val ENGINE_VERSION = "5.0.0"
+        const val ENGINE_VERSION = "6.0.0"
         const val RUNTIME_BACKEND = "libGDX 1.13.1 + OpenGL ES 3.0 + Box2D + 3D Physics + G3D Shadows + 3D Audio"
     }
 }

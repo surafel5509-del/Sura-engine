@@ -24,7 +24,7 @@ class SuraAiTest {
         val tmpRoot = Files.createTempDirectory("sura-ai-test-")
         try {
             val ws = EditorWorkspace(ProjectManager(tmpRoot))
-            ws.createNewProject("AiGame", ProjectTemplate.PLATFORMER_2D)
+            ws.createNewProject("AiGame", ProjectTemplate.CAR_RACING_3D)
             val service = AiAssistantService()
             val cfg = AiProviderConfig(providerId = "offline")
 

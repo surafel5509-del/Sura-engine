@@ -242,18 +242,18 @@ class SuraEngineCoreTest {
         val tmpRoot = Files.createTempDirectory("sura-pm-test-")
         try {
             val pm = ProjectManager(tmpRoot)
-            val (proj, scene) = pm.createProject("AlphaGame", ProjectTemplate.PLATFORMER_2D)
+            val (proj, scene) = pm.createProject("AlphaGame", ProjectTemplate.CAR_RACING_3D)
             for (dir in ProjectDirectoryLayout.REQUIRED_FOLDERS) {
                 assertTrue("Missing folder $dir", Files.exists(proj.rootDir.resolve(dir)))
             }
-            assertNotNull(scene.findByName("Player"))
+            assertNotNull(scene.findByName("GT_Racer"))
 
             // AssetDatabase & missing assets detection
             val db = AssetDatabase(proj.rootDir).also { it.refresh() }
-            assertTrue(db.exists("Scripts/PlatformerController.java"))
+            assertTrue(db.exists("Assets/Models/sports_car_3d.obj"))
             assertEquals(0, db.findMissingAssets(scene).size)
 
-            scene.findByName("Player")!!.getComponent<SpriteRendererComponent>()!!.textureAssetPath = "Textures/missing.png"
+            scene.findByName("GT_Racer")!!.getComponent<MeshRendererComponent>()!!.diffuseTexturePath = "Assets/Textures/missing.png"
             assertEquals(1, db.findMissingAssets(scene).size)
 
             // Recovery snapshot
@@ -280,7 +280,7 @@ class SuraEngineCoreTest {
 
             val (restoredProj, restoredScene) = pm.restoreProjectFromZip(backupZip, "AlphaRestored")
             assertEquals("AlphaGame", restoredProj.config.name)
-            assertNotNull(restoredScene.findByName("Player"))
+            assertNotNull(restoredScene.findByName("GT_Racer"))
 
             // Settings serialization (including v2.0 angleSnapDegrees & defaultPixelArtFilter)
             val settings = EngineSettings().apply {
@@ -517,37 +517,33 @@ class SuraEngineCoreTest {
         val root = Files.createTempDirectory("sura-v3-flagships-")
         val pm = ProjectManager(root)
         try {
-            val (dzProject, dzScene) = pm.createProject("DeadZone2D", ProjectTemplate.ZOMBIE_SHOOTER_2D)
-            assertEquals(DimensionMode.MODE_2D, dzProject.config.defaultDimensionMode)
-            for (name in listOf(
-                "Survivor", "PlayerFlashlight", "MuzzleFlash", "TracerBullet",
-                "Zombie_Walker_1", "Zombie_Runner_2", "Zombie_Brute_3",
-                "Medkit_Pickup", "AmmoCrate_Pickup", "MainCamera2D",
-            )) {
-                assertNotNull("DeadZone scene missing $name", dzScene.findByName(name))
-            }
-            assertNotNull(dzScene.findByName("Survivor")!!.getComponent<ScriptComponent>())
-            assertTrue(Files.exists(dzProject.rootDir.resolve("Scripts/ZombieSurvivorController.java")))
-            val dzAssets = AssetDatabase(dzProject.rootDir)
-            dzAssets.refresh()
-            assertEquals(0, dzAssets.findMissingAssets(dzScene).size)
-
             val (carProject, carScene) = pm.createProject("ApexDrift3D", ProjectTemplate.CAR_RACING_3D)
             assertEquals(DimensionMode.MODE_3D, carProject.config.defaultDimensionMode)
             for (name in listOf(
-                "GT_Racer", "Track_Asphalt", "Guardrail_L", "Guardrail_R",
-                "StartGantry_1", "StuntRamp_1", "BoostPad_1", "BoostPad_2",
+                "GT_Racer", "Track_Segment_0", "Track_Segment_9", "TrackCorner_0",
+                "Barrier_0_L", "Barrier_9_R", "StartFinish", "Checkpoint_1", "Checkpoint_9",
+                "StartGantry_Beam", "PitBuilding", "PitLane", "Grandstand_0",
+                "Floodlight_5_Head", "BoostPad_1", "BoostPad_6", "StuntRamp_1", "StuntRamp_2",
+                "CityTower_23", "RoadsidePine_9", "Billboard_3",
+                "Opponent_Vex", "Opponent_Nova", "Opponent_Rook",
                 "CarHeadlight_L", "CarHeadlight_R", "MainCamera3D",
             )) {
                 assertNotNull("Apex Drift scene missing $name", carScene.findByName(name))
             }
             val car = carScene.findByName("GT_Racer")!!
-            assertNotNull(car.getComponent<Rigidbody3DComponent>())
-            assertNotNull(car.getComponent<Collider3DComponent>())
-            assertNotNull(car.getComponent<AudioSourceComponent>())
-            assertTrue(car.getComponent<AudioSourceComponent>()!!.spatial3D)
+            // The race runtime owns the car transform; it must not fight the 3D physics world.
+            assertEquals(null, car.getComponent<Rigidbody3DComponent>())
+            val engineAudio = car.getComponent<AudioSourceComponent>()
+            assertNotNull(engineAudio)
+            assertTrue(engineAudio!!.spatial3D)
+            assertTrue(engineAudio.loop)
+            assertEquals(AudioBus.VEHICLE, engineAudio.bus)
             assertTrue(carScene.shadowsEnabled)
             assertTrue(carScene.fogEnabled)
+            // Every gate the runtime needs is authored in the scene.
+            assertEquals(9, carScene.objects.values.count { it.name.startsWith("Checkpoint_") })
+            val gateObjects = carScene.objects.values.filter { it.name == "StartFinish" || it.name.startsWith("Checkpoint_") }
+            assertEquals(10, gateObjects.size)
             val carAssets = AssetDatabase(carProject.rootDir)
             carAssets.refresh()
             assertEquals(0, carAssets.findMissingAssets(carScene).size)
@@ -620,60 +616,46 @@ class SuraEngineCoreTest {
     }
 
     @Test
-    fun testFlagshipDemoScriptsCompileAndRunInSandbox() {
-        val root = Files.createTempDirectory("sura-flagship-scripts-")
+    fun testApexDriftRaceSystemsAreWiredToTheTemplate() {
+        val root = Files.createTempDirectory("sura-apex-race-")
         val pm = ProjectManager(root)
         try {
-            val interpreter = SuraScriptInterpreter()
-            val audio = com.suraengine.core.audio.NoOpAudioEngine()
-            val physics3D = com.suraengine.core.physics.PhysicsWorld3D()
-            val cases = listOf(
-                Triple(ProjectTemplate.ZOMBIE_SHOOTER_2D, "DeadZoneScripts", 4),
-                Triple(ProjectTemplate.CAR_RACING_3D, "ApexDriftScripts", 1),
-                Triple(ProjectTemplate.NEON_RUNNER_2D, "NeonRunnerScripts", 1),
-                Triple(ProjectTemplate.CRYSTAL_VALLEY_3D, "CrystalValleyScripts", 2),
-            )
-            var compiledCount = 0
-            for ((template, name, minScripts) in cases) {
-                val (project, scene) = pm.createProject(name, template)
-                val scripted = scene.objects.values.filter { it.getComponent<ScriptComponent>() != null }
-                assertTrue("$template should ship at least $minScripts scripted actors", scripted.size >= minScripts)
-                for (go in scripted) {
-                    val comp = go.getComponent<ScriptComponent>()!!
-                    val file = project.rootDir.resolve(comp.scriptAssetPath)
-                    assertTrue("Missing demo script ${comp.scriptAssetPath}", Files.exists(file))
-                    val source = String(Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8)
-                    val (compiled, diags) = interpreter.compile(source)
-                    assertNotNull(
-                        "${comp.scriptAssetPath} failed to compile: " +
-                            diags.filter { it.severity == DiagnosticSeverity.ERROR }
-                                .joinToString { "L${it.line}: ${it.message}" },
-                        compiled,
-                    )
-                    compiledCount++
-                    val instance = interpreter.instantiate(compiled!!)
-                    val ctx = ScriptContext(
-                        scene = scene,
-                        gameObject = go,
-                        physics2D = null,
-                        audio = audio,
-                        input = InputSnapshot(axisX = 0.6f, axisY = 0.85f),
-                        physics3D = physics3D,
-                    )
-                    val start = interpreter.invoke(instance, "onStart", ctx, emptyList())
-                    assertTrue("${comp.scriptAssetPath} onStart failed: ${start.errorMessage}", start.success)
-                    for (frame in 0 until 45) {
-                        val res = interpreter.invoke(instance, "onUpdate", ctx, listOf(1f / 60f))
-                        assertTrue(
-                            "${comp.scriptAssetPath} onUpdate failed at frame $frame: ${res.errorMessage}",
-                            res.success,
-                        )
-                    }
-                }
+            val (project, scene) = pm.createProject("ApexDriftRace", ProjectTemplate.CAR_RACING_3D)
+
+            // Gate authoring feeds the race track exactly as the runtime reads it.
+            val track = com.suraengine.core.vehicle.TrackDefinitionReader(scene).read()
+            assertEquals("scene gates should be used when the template authors them", 10, track.gates.size)
+            assertTrue(track.gates.first().isStartFinish)
+            assertEquals("SampleScene", track.name)
+            assertTrue(track.totalLengthMeters() > 600f)
+
+            // Every checkpoint marker sits on the racing surface.
+            for (gate in track.gates) {
+                assertTrue("gate ${gate.index} is off track", track.isOnTrack(gate.position, tolerance = 6f))
             }
-            assertTrue("Flagship demos should expose at least 5 runnable scripts", compiledCount >= 5)
+
+            // The car starts on the grid and the spec reaches supercar performance.
+            val session = com.suraengine.core.vehicle.RaceSession(track)
+            val (grid, heading) = session.gridPose()
+            assertTrue(track.isOnTrack(grid, tolerance = 12f))
+            val dynamics = com.suraengine.core.vehicle.CarDynamics(
+                com.suraengine.core.vehicle.CarSpec.GT3,
+                com.suraengine.core.math.Vec3(grid.x, 0f, grid.z),
+                heading,
+            )
+            repeat(600) { dynamics.step(1f / 120f, 1f, 0f, 0f) }
+            assertTrue("5 s of full throttle should be well over 100 km/h, was ${dynamics.speedKph}", dynamics.speedKph > 100f)
+
+            // Rivals are part of the scene the runtime animates.
+            assertEquals(3, scene.objects.values.count { it.name.startsWith("Opponent_") })
+
+            // Career progress saves inside the project.
+            val store = com.suraengine.core.vehicle.RaceProgressStore(project.rootDir)
+            assertTrue(store.save(com.suraengine.core.vehicle.RaceProgress(credits = 4321, xp = 900)))
+            assertEquals(4321, com.suraengine.core.vehicle.RaceProgressStore(project.rootDir).load().credits)
         } finally {
             Files.walk(root).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
     }
+
 }

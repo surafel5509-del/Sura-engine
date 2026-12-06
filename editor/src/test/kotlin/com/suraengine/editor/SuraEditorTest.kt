@@ -30,20 +30,20 @@ class SuraEditorTest {
         val tmpRoot = Files.createTempDirectory("sura-editor-test-")
         try {
             val ws = EditorWorkspace(ProjectManager(tmpRoot))
-            ws.createNewProject("IsolateTest", ProjectTemplate.PLATFORMER_2D)
-            val player = ws.editorScene.findByName("Player")!!
+            ws.createNewProject("IsolateTest", ProjectTemplate.CAR_RACING_3D)
+            val player = ws.editorScene.findByName("GT_Racer")!!
             val origY = player.transform.position.y
 
             ws.play()
             assertEquals(EngineMode.PLAY, ws.engineMode)
-            ws.activeScene.findByName("Player")!!.transform.position.y = -99f
+            ws.activeScene.findByName("GT_Racer")!!.transform.position.y = -99f
 
             // Editor scene must stay untouched while runtime scene mutates
-            assertEquals(origY, ws.editorScene.findByName("Player")!!.transform.position.y, 0.001f)
+            assertEquals(origY, ws.editorScene.findByName("GT_Racer")!!.transform.position.y, 0.001f)
 
             ws.stop()
             assertEquals(EngineMode.EDIT, ws.engineMode)
-            assertEquals(origY, ws.activeScene.findByName("Player")!!.transform.position.y, 0.001f)
+            assertEquals(origY, ws.activeScene.findByName("GT_Racer")!!.transform.position.y, 0.001f)
         } finally {
             Files.walk(tmpRoot).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
@@ -84,7 +84,7 @@ class SuraEditorTest {
         val tmpRoot = Files.createTempDirectory("sura-pick-test-")
         try {
             val ws = EditorWorkspace(ProjectManager(tmpRoot))
-            ws.createNewProject("PickTest", ProjectTemplate.EMPTY_2D)
+            ws.createNewProject("PickTest", ProjectTemplate.CAR_RACING_3D)
             val box = ws.createPresetObject(ObjectPreset.SPRITE_2D, position = Vec3(3f, 2f, 0f))
 
             val hit = ViewportHitTester.pick2D(ws.editorScene, 3.1f, 2.1f)

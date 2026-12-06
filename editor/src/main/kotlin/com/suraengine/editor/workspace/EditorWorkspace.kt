@@ -185,16 +185,10 @@ class EditorWorkspace(
         if (recents.isNotEmpty()) {
             val first = java.nio.file.Paths.get(recents.first().path)
             if (Files.exists(first)) {
-                val opened = openProject(first)
-                // If user only had an older untextured v1 StarterPlatformer, create the v2 rich showcase project
-                val playerTex = editorScene.findByName("Player")?.getComponent<SpriteRendererComponent>()?.textureAssetPath
-                if (opened.config.name == "StarterPlatformer" && playerTex.isNullOrBlank()) {
-                    return createNewProject("SuraPlatformerPro", ProjectTemplate.PLATFORMER_2D)
-                }
-                return opened
+                return openProject(first)
             }
         }
-        return createNewProject("SuraPlatformerPro", ProjectTemplate.PLATFORMER_2D)
+        return createNewProject("ApexDrift", ProjectTemplate.CAR_RACING_3D)
     }
 
     private fun bindProject(project: SuraProject, scene: Scene) {

@@ -1,10 +1,10 @@
 <p align="center"><img src="docs/logo.png" alt="SURA STUDIO" width="168"></p>
 
-# SURA STUDIO v5.0 “Animated” — A Product-Grade Android 3D Game Engine
+# SURA STUDIO v6.0 “Apex Drift” — A Product-Grade Android 3D Game Engine
 
-**SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). Two **flagship playable templates** — *DeadZone 2D* (top-down zombie shooter) and *Apex Drift 3D* (car racing) — are generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
+**SURA STUDIO v4.0** is a product-grade, Unity-class **Android-first 2D/3D game engine and editor** built with **Kotlin** and **libGDX** (`1.13.1`). It ships the full stack needed to build a real game on a phone: a **PBR 3D renderer** (metallic/roughness materials, directional shadows, 40-band sky gradients with sun disc, distance fog, directional/point/spot lights), a **3D rigidbody physics world** (box/sphere/capsule colliders, friction, restitution, grounded queries, raycasts, triggers), **3D spatial audio** with per-bus mixing (Master/SFX/Music/Ambient/Vehicle) and live engine-pitch control, a chase-camera scripting API, a compact **Unity-style viewport** (World/Local gizmo space, 6 shading modes, 7 camera presets, one-tap Maximize), a **Lighting workspace**, and a creative suite built into the editor: **3D Model Editor** (14 procedural templates + subdivide/extrude/twist/bend/noise/mirror sculpting, OBJ round-trip), **Texture Painter** (pencil/eraser/fill/eyedropper for 2D sprites and 3D PBR maps), and a **Sprite & Sprite Sheet Editor** (grid slicing + frame scrubber written straight onto `SpriteRendererComponent`). The engine now ships **one** flagship playable template — **Apex Drift 3D**, a Forza-class night-city racer — generated with 86 procedurally authored art, model and SFX assets, zero binary blobs in Git.
 
-v5.0 lifts that foundation into an **animation-first** release: a full 3D skeletal animation system with clip import, cross-fading state machines, retargeting and CPU skinning (this document’s *3D Animation System* section), two new animation-first templates, and the removal of the v4.2 open-world driving experiment. v4.0 delivered a **Unity Mobile** release: a **hardware OpenGL ES 3.0 context** with `GL30` capability detection, frustum culling plus shadow-distance/draw-distance budgets on every instance, a **Unity-style texture import pipeline** (`Assets/ImportSettings.json` per-asset filter / wrap / mip / max-size / compression / sprite mode, hot-reloaded in the viewport), a **3D transform animation authoring** stack (multi-channel clips, full-pose keying, scrub preview, `.suraanim.json` assets), a **redrawn Unity-grey editor theme**, and a **studio splash screen with its own emblem**.
+v6.0 makes **Apex Drift 3D the only template** and turns it into a complete racing game: a sim-grade vehicle model (torque curve, 6-speed automatic gearbox, tyre-limited longitudinal/lateral grip, aero drag and downforce, ABS brakes, handbrake oversteer, nitro), a 10-corner floodlit circuit with kerbs, barriers, pit lane, grandstands, floodlights and a 24-tower skyline, three rival cars, lap/checkpoint timing with best-lap banking, drift scoring, a credits/XP career save, keyboard + gamepad + touch driving controls, a speed-sensitive chase camera and a broadcast racing HUD (minimap, gear, RPM, nitro, standings). The v5.0 animation system (clip import, cross-fade state machines, retargeting, CPU skinning) remains available for imported rigs; the 2D/tower-defence/shooter starter templates and the Crimson Dune open-world experiment are gone.
 
 ---
 
@@ -124,28 +124,14 @@ and in PLAY mode.
 
 ## Playable Templates
 
-**File ▸ New Project** offers eight starters. The two new v5.0 ones are animation-first:
+**File ▸ New Project** offers exactly one starter: **Apex Drift 3D — Pro Racing**. All previous
+starters (Empty 2D, Platformer 2D, Top-Down 2D, Basic 3D, DeadZone 2D, Neon Runner 2D, Crystal Valley
+3D) and the Crimson Dune open-world experiment were removed in v6.0 so the flagship project is the
+single, fully supported path through the engine.
 
-### Neon Runner 2D — Animated Endless Runner
-Parallax neon skyline, tiled ground, collectible shards, particle trail and a sprinter carrying a
-baked `NeonRun` transform clip (`Assets/Animations/NeonRun.suraanim.json`) that bobs and rocks the
-sprite. `NeonRunnerController.java` accelerates the world, couples clip playback speed to run speed,
-applies a real gravity/jump arc, a dash and a wrap-around screen, and prints distance/score/speed to
-the HUD. Press **▶ Play**.
-
-### Crystal Valley 3D — Animated Character
-Ships a **generated rigged GLB** (`DemoGlbFactory` → `warden_robot.glb`: box robot, shoulder
-pivots, `Idle` and `Wave` node-transform clips) which the template imports **through the normal
-pipeline** — so the project contains `Assets/Models/warden_robot.glb`, two
-`Assets/Animations3D/warden_robot_*.suraanim3d.json` clips and a manifest. The `Warden` object uses
-`MeshRendererComponent(CUSTOM_MODEL)` + `SkeletalAnimatorComponent(clipPaths = …)`, and
-`WardenController3D.java` turns the robot with A/D, walks with W/S (feed-forward + clip speed), jumps
-with SPACE and plays `Wave` on ACT, while `OrbitCameraRig.java` circles the character with
-`scene.setCamera3D`. The valley adds a terrain plate, six emissive crystals, moonlight and a point
-light. Press **▶ Play**.
-
-Crimson Dune’s open-world driving template and its runtime were removed in v5.0 (see
-`docs/LIMITATIONS_AND_ROADMAP.md` §6).
+The animation systems those demos exercised are **not** removed: import a rigged GLB with
+**Assets ▸ Import Animations From Selected Model…**, then add a **Skeletal Animator 3D** component to
+any mesh from the Inspector.
 
 ---
 
@@ -254,14 +240,14 @@ Sura-engine/
 
 ## Core Features Implemented
 
-- **Project Management**: Structured 9-folder project layout (`Assets`, `Scenes`, `Scripts`, `Materials`, `Textures`, `Audio`, `Models`, `Prefabs`, `Settings`), versioned `project.suraproj.json`, 6 project templates (`Empty 2D`, `2D Platformer`, `2D Top-Down`, `Basic 3D`, **`DeadZone 2D`**, **`Apex Drift 3D`**), recent projects, duplicate/delete, auto-recovery snapshots, and SAF ZIP backup/restore.
+- **Project Management**: Structured 9-folder project layout (`Assets`, `Scenes`, `Scripts`, `Materials`, `Textures`, `Audio`, `Models`, `Prefabs`, `Settings`), versioned `project.suraproj.json`, **one flagship template — `Apex Drift 3D`** (every other starter template was removed), recent projects, duplicate/delete, auto-recovery snapshots, and SAF ZIP backup/restore.
 - **Visual 2D/3D Scene Editor**: Hierarchy tree with parent/child nesting, search, duplication, prefabs, undo/redo stack, 2D & 3D touch gizmos (Select/Move/Rotate/Scale), grid & snapping, drag-and-drop asset placement, and dynamic component Inspector.
 - **2D Engine Systems**: Sprite rendering, sprite-sheet frame animation, multi-layer tilemaps, parallax backgrounds, Box2D rigidbodies/colliders/triggers/gravity/raycasts + debug overlay, additive 2D lighting pass, particle emitters, and fade scene transitions.
 - **3D Engine (v3.0)**: libGDX G3D `ModelBatch` with PBR-ish materials (metallic, roughness, specular, emissive, normal maps, opacity, UV tiling), `DirectionalShadowLight` shadow pass with GL3.0 capability detection, 40-band procedural sky (5 presets: Sunny Day / Golden Sunset / Night Starfield / Overcast Studio / Cyberpunk Neon) with sun disc, sun azimuth & elevation, distance fog, hemisphere ambient, 8 dynamic lights per scene, `.obj`/`.g3dj`/`.g3db` loading, `AnimationController` playback, and a pure-Kotlin **`PhysicsWorld3D`** (fixed 60 Hz substeps, box/sphere/capsule/MESH_BOUNDS colliders, friction & restitution impulses, triggers, grounded queries, raycasts).
 - **3D Spatial Audio (v3.0)**: inverse-distance rolloff with stereo pan, per-bus gains from `AudioListenerComponent`, doppler-lite pitch control, seamless engine loop, and `audio.setPitch()` live RPM modulation from scripts.
 - **Unity-6-Style Viewport Chrome (v3.0)**: World/Local gizmo-space toggle, 6 shading modes (Shaded / Unlit / Flat / Clay / Wireframe / Normals), 7 camera presets (Free / Front / Back / Left / Right / Top / Isometric), one-tap viewport Maximize/Restore, and a docked **Lighting** tab (sky presets, sun, ambient, shadows, fog, gravity, scene light list + quick-add).
 - **Built-in Creative Suite (v3.0)**: 3D **Model Editor** (14 procedural mesh templates, subdivide/extrude/taper/twist/bend/noise/mirror/flip/box-UV ops, software 3D preview, `Save .OBJ` + `Apply to Object`), **Texture Painter** (Pencil / Eraser / Bucket Fill / Eyedropper, 12-swatch palette, brush sizes, flip, single-step undo, writes PNG and hot-reloads GL), and **Sprite Sheet Editor** (1–16 × 1–16 grid slicing, per-frame preview, frame scrubber, writes `spriteSheetCols/Rows/frameIndex`).
-- **Flagship Playable Demos (v3.0)**: *DeadZone 2D* — top-down zombie shooter with a scripted survivor, 3 infected AI archetypes, tracer/muzzle-flash VFX, medkit & ammo loot, additive flashlight/light pass and night skyline; *Apex Drift 3D* — golden-hour coastal circuit with a rigidbody GT coupe, chase camera, headlight spot lamps, nitro pads, stunt ramp, neon city skyline, spatial engine audio and scripted HUD.
+- **Apex Drift 3D (v6.0, the only template)**: `RaceRuntime` + `CarDynamics` (engine torque curve, 6-speed auto box with shift torque-cut, tyre-limited traction and lateral grip circle, drag/downforce, ABS, handbrake oversteer, nitro with regeneration, surface grip for asphalt/kerb/grass/sand), `RaceSession` lap/checkpoint timing, best-lap/credits/XP career save (`Assets/Save/race_progress.json`), `OpponentField` rivals with live standings, drift scoring, respawn/auto-recovery, three camera modes with speed FOV, engine-RPM-pitched spatial audio, and a full racing HUD. Controls: keyboard `WASD`/arrows, `Space` handbrake, `Shift` nitro, `R` respawn, `Enter` restart, `M` mode, `C` camera; gamepad left stick + A/B/X; on-screen steer pad, `GAS`, `BRK`, `DRIFT`, `N2O` and `RST` buttons on touch.
 - **Sandboxed Script Editor**: Java `SuraBehaviour` authoring with syntax highlighting, line numbers, auto-indent, search/replace, context-aware autocomplete, live diagnostics, `ScriptSecurityValidator`, and a bounded-instruction interpreter (`SuraScriptInterpreter`).
 - **Animation Timeline Editor**: Custom touch `TimelineView` with multi-property tracks (`position`, `rotation`, `scale`, `spriteFrame`), linear/step/ease interpolation, live play/scrub preview, and JSON persistence.
 - **Optional AI Assistant**: Provider abstraction (`OpenAI-compatible`, `Anthropic`, `Offline Rule-Based`), Android Keystore AES-256-GCM credential storage (zero hardcoded keys), and mandatory user diff review + security validation before applying any script or scene object change.
@@ -269,16 +255,21 @@ Sura-engine/
 
 ---
 
-## v3.0 Flagship Demos
+## Apex Drift 3D — the flagship racing game
 
-Create them from **File ▸ New Project** (or the Assets dock) and press **▶ Play** — everything they need is generated at project creation:
+**File ▸ New Project** creates the whole game; press **▶ Play** and drive. Everything below is authored scene data plus the shipped runtime — no external art packs.
 
-| Template | Scene contents | Scripts |
-| --- | --- | --- |
-| **DeadZone 2D — Zombie Shooter** | `Survivor` + flashlight cone, 3 infected (`Walker` / `Runner` / `Brute`), `MuzzleFlash` & `TracerBullet` VFX, `Medkit_Pickup` / `AmmoCrate_Pickup`, blood decal, ember particles, night skyline parallax, barricades, zero-gravity top-down camera | `ZombieSurvivorController.java`, `ZombieWalkerAI.java`, `ZombieRunnerAI.java`, `ZombieBruteAI.java` |
-| **Apex Drift 3D — Car Racing** | `GT_Racer` (rigidbody + spot headlights + looping engine audio), 34×190 asphalt track, guardrails, start gantry, checkpoint gate, stunt ramp, 2 nitro pads, barrels, skyline towers, pines, golden-sunset sky + fog + shadows | `CarRacingController3D.java` |
-
----
+| Systems | What ships today |
+| --- | --- |
+| **Vehicle** | `CarDynamics` rear-drive bicycle model (`CarSpec.GT3`: 1290 kg, 620 N·m, 8 600 rpm, 6-speed): torque curve, wheelspin-limited launch, ABS brakes, aero drag + downforce, lateral grip circle with understeer, handbrake oversteer, nitro bottle, reverse gear, surface grip (asphalt / kerb / grass / sand), 0–100 km/h ≈ 4 s, ≈ 300 km/h top speed |
+| **Race** | `RaceSession`: 3-lap circuit / 2-lap sprint / 1-lap time attack, ordered checkpoints + start-finish line, lap splits, session best, wrong-way and off-track detection, respawn at last checkpoint, auto-recovery, drift score, credits + XP rewards |
+| **Career** | `RaceProgressStore` writes `Assets/Save/race_progress.json` atomically (best lap, best race, credits, XP, level, laps) and reloads it on the next session |
+| **Rivals** | Three pace cars (`Opponent_Vex/Nova/Rook`) follow the racing line with corner-aware speeds and lane offsets; the HUD shows live P1–P4 standings |
+| **Controls** | Keyboard (`WASD`/arrows, `Space`, `Shift`, `R`, `Enter`, `M`, `C`), gamepad (left stick throttle/steer, A/B/X), and on-screen touch cluster (steer pad, GAS, BRK, DRIFT, N2O, RST) |
+| **Camera** | Chase / far / hood modes, heading-trailing smoothing, velocity lean for drifts, speed-sensitive FOV (58°→80°), nitro FOV kick |
+| **HUD** | Minimap with the racing line and player dot, lap + split + best timings, `P1/4` standings, gear, km/h, segmented RPM strip, nitro bottle, drift angle/score, credits and level bar, countdown and status banners |
+| **Circuit** | 10-corner 683 m city loop: textured asphalt segments and corner aprons, red/white kerbs, metal barriers, start gantry, checkpoint arches, pit lane and pit building, grandstands, 6 floodlight pylons, 6 nitro pads, 2 stunt ramps, barrels, 24 skyline towers, 10 pines, 4 neon billboards, night sky + fog + shadows |
+| **Audio** | Looping spatial engine note whose pitch tracks RPM through `AudioEngine.setLoopingPitch`, per-bus mixing, 3D rolloff |
 
 ## Building & Running
 

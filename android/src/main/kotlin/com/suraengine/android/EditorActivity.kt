@@ -385,8 +385,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                 menu.add(0, 3, 2, "Import Asset (SAF)...")
                 menu.add(0, 4, 3, "Validate Missing Assets")
                 menu.add(0, 5, 4, "Engine & Project Settings...")
-                menu.add(0, 6, 5, getString(R.string.demo_deadzone))
-                menu.add(0, 7, 6, getString(R.string.demo_apexdrift))
+                menu.add(0, 6, 5, getString(R.string.demo_apexdrift))
                 menu.add(0, 8, 7, "Import GLB Model (glTF 2.0)...")
                 menu.add(0, 9, 8, "Graphics Preset: ${workspace.settings.graphics.preset}${if (workspace.settings.graphics.autoPreset) " (auto)" else ""}")
                 menu.add(0, 10, 9, "Auto-Tune Graphics For This Device")
@@ -398,8 +397,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
                         3 -> safImportAssetLauncher.launch(arrayOf("*/*"))
                         4 -> runMissingAssetsCheck()
                         5 -> SettingsDialogFragment().show(supportFragmentManager, "settings")
-                        6 -> launchDemo(ProjectTemplate.ZOMBIE_SHOOTER_2D, "DeadZone2D")
-                        7 -> launchDemo(ProjectTemplate.CAR_RACING_3D, "ApexDrift3D")
+                        6 -> launchDemo(ProjectTemplate.CAR_RACING_3D, "ApexDrift3D")
                         8 -> safImportGlbLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "model/gltf+json", "*/*"))
                         9 -> cycleGraphicsPreset()
                         10 -> autoTuneGraphicsForDevice()
@@ -696,7 +694,7 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         }.show(supportFragmentManager, "sprite_sheet_editor")
     }
 
-    /** Flagship demo launchers (DeadZone 2D / Apex Drift 3D). */
+    /** Apex Drift flagship demo launcher. */
     private fun launchDemo(template: ProjectTemplate, projectName: String) {
         AlertDialog.Builder(this)
             .setTitle("Create ${template.displayName}?")

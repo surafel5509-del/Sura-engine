@@ -18,6 +18,8 @@ import com.suraengine.core.assets.TextureImportSettings
 import com.suraengine.core.assets.TextureImportSettingsStore
 import com.suraengine.core.engine.*
 import com.suraengine.core.input.InputSnapshot
+import com.suraengine.runtime.gdx.game.RaceRuntime
+import com.suraengine.runtime.gdx.input.GdxKeyboardInput
 import com.suraengine.core.math.MathUtil
 import com.suraengine.core.math.Ray3
 import com.suraengine.core.math.Vec2
@@ -71,6 +73,7 @@ class SuraGdxApplication(
     private val controllerBridge = GdxControllerBridge()
     private val inputSnapshot = InputSnapshot()
     private val engineClock = EngineClock()
+    private val raceRuntime = RaceRuntime()
 
     // Initialized inside create() AFTER GdxNativesLoader.load() loads libgdx.so
     private lateinit var camera2D: OrthographicCamera
@@ -197,6 +200,12 @@ class SuraGdxApplication(
                     onSetCamera3D = ::applyScriptCamera3D,
                     onHudText = ::applyScriptHudText,
                 )
+                if (raceRuntime.start(rtScene, workspace.activeProject?.rootDir, audioEngine)) {
+                    workspace.console.info(
+                        LogCategory.SCENE,
+                        "Apex Drift race started — ${raceRuntime.trackSource}",
+                    )
+                }
                 engineClock.reset()
                 transitionFadeAlpha = 0.45f
             }
@@ -208,6 +217,7 @@ class SuraGdxApplication(
             }
             current == EngineMode.EDIT -> {
                 audioEngine.stopAll()
+                raceRuntime.stop()
                 ecsBridge.clear()
                 physics2D.dispose()
                 physics3D.clear()
@@ -250,10 +260,12 @@ class SuraGdxApplication(
         // Fixed timestep runtime simulation in PLAY mode
         val dt = engineClock.tick(rawDelta) { fixedDt ->
             if (mode == EngineMode.PLAY) {
+                GdxKeyboardInput.pollInto(inputSnapshot)
                 controllerBridge.pollInto(inputSnapshot, workspace.settings.input.enableGamepadControllers)
                 physics2D.step(scene, fixedDt)
                 physics3D.step(scene, fixedDt)
                 ecsBridge.update(fixedDt)
+                if (raceRuntime.active) raceRuntime.update(fixedDt, scene, inputSnapshot)
             }
         }
 
@@ -268,7 +280,13 @@ class SuraGdxApplication(
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
 
         // Update viewport camera from editor camera (SCENE tab) or Main Camera (GAME tab / PLAY mode)
+        if (raceRuntime.active && mode == EngineMode.PLAY) applyRaceCamera()
         syncCameras(scene, mode, showEditorOverlays)
+        if (raceRuntime.active && mode == EngineMode.PLAY) {
+            // Speed-sensitive lens, applied after syncCameras copies the scene camera settings.
+            camera3D.fieldOfView = raceRuntime.fieldOfView.coerceIn(40f, 110f)
+            camera3D.update()
+        }
 
         // Push listener transform into the 3D audio mixer (distance attenuation + stereo pan)
         val fwd = tmpForward.set(camera3D.direction).nor()
@@ -378,7 +396,17 @@ class SuraGdxApplication(
             showFps = workspace.settings.graphics.showFpsOverlay,
             showVirtualControls = workspace.settings.input.showVirtualControlsInPlay,
             hudText = scriptHudText,
+            raceHud = if (raceRuntime.active) raceRuntime.hud else null,
         )
+    }
+
+    /** Race camera: already smoothed by the vehicle runtime, so it is copied verbatim. */
+    private fun applyRaceCamera() {
+        scriptCameraActive = true
+        val pos = raceRuntime.cameraPosition
+        val target = raceRuntime.cameraTarget
+        scriptCameraPos.set(pos.x, pos.y, pos.z)
+        scriptCameraTarget.set(target.x, target.y, target.z)
     }
 
     /** Script hook: `scene.setCamera3D(...)` — smoothed third-person chase camera. */

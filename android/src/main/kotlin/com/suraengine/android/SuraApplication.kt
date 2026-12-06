@@ -82,7 +82,7 @@ class SuraApplication : Application() {
             Log.e(TAG, "Default project open failed, creating fresh fallback project", err)
             workspace.console.error(LogCategory.ENGINE, "Startup project load failed (${err.message}); creating fresh workspace.")
             runCatching {
-                workspace.createNewProject("StarterPlatformer", ProjectTemplate.PLATFORMER_2D)
+                workspace.createNewProject("ApexDrift", ProjectTemplate.CAR_RACING_3D)
             }.onFailure { inner ->
                 Log.e(TAG, "Fallback project creation failed", inner)
             }

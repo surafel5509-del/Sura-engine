@@ -391,61 +391,35 @@ class Animation3DTest {
     // ---- Templates ----------------------------------------------------------------------------
 
     @Test
-    fun neonRunnerTemplateShipsAnimatedRunner() {
-        val manager = ProjectManager(tempRoot)
-        val (project, scene) = manager.createProject("NeonRunnerCheck", ProjectTemplate.NEON_RUNNER_2D)
-        val runner = scene.objects.values.firstOrNull { it.name == "Runner" }
-        assertNotNull("Runner object missing", runner)
-        val animator = runner!!.getComponent<com.suraengine.core.components.AnimatorComponent>()
-        assertNotNull("Runner needs a 2D AnimatorComponent", animator)
-        assertTrue("Runner clip asset missing", Files.exists(project.rootDir.resolve(animator!!.animationClipPath)))
-        assertTrue(
-            "Runner script missing",
-            Files.exists(project.rootDir.resolve(runner.getComponent<com.suraengine.core.components.ScriptComponent>()!!.scriptAssetPath)),
-        )
-        assertTrue(scene.objects.values.any { it.name == "Ground" })
-    }
-
-    @Test
-    fun crystalValleyTemplateImportsClipsAndWiresAnimator() {
-        val manager = ProjectManager(tempRoot)
-        val (project, scene) = manager.createProject("CrystalValleyCheck", ProjectTemplate.CRYSTAL_VALLEY_3D)
-        val warden = scene.objects.values.firstOrNull { it.name == "Warden" }
-        assertNotNull("Warden object missing", warden)
-        val mesh = warden!!.getComponent<com.suraengine.core.components.MeshRendererComponent>()
-        assertNotNull(mesh)
-        assertTrue("Warden must use the imported GLB", mesh!!.modelAssetPath.endsWith(".glb"))
-        assertTrue(Files.exists(project.rootDir.resolve(mesh.modelAssetPath)))
-
-        val animator = warden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
-        assertNotNull("Warden needs a SkeletalAnimatorComponent", animator)
-        assertEquals("two clips should be imported", 2, animator!!.clipPaths.size)
-        animator.clipPaths.forEach { path ->
-            assertTrue("missing 3D clip $path", Files.exists(project.rootDir.resolve(path)))
-        }
-        assertEquals("warden_robot_Idle", animator.defaultClip)
-        assertTrue(scene.objects.values.count { it.name.startsWith("Crystal_") } == 6)
-        assertTrue(scene.objects.values.any { it.name == "Moonlight" })
-    }
-
-    @Test
     fun sceneRoundTripsSkeletalAnimatorFields() {
         val manager = ProjectManager(tempRoot)
-        val (project, scene) = manager.createProject("AnimatorSaveCheck", ProjectTemplate.CRYSTAL_VALLEY_3D)
-        val warden = scene.objects.values.first { it.name == "Warden" }
-        val animator = warden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()!!
-        animator.crossFadeSeconds = 0.4f
-        animator.applyRootMotion = true
+        val (project, scene) = manager.createProject("AnimatorSaveCheck", ProjectTemplate.CAR_RACING_3D)
+        val hero = scene.createObject(
+            name = "AnimatedRacer",
+            components = listOf(
+                com.suraengine.core.components.SkeletalAnimatorComponent(
+                    clipPaths = listOf("Assets/Animations3D/idle.anim.json", "Assets/Animations3D/rev.anim.json"),
+                    defaultClip = "idle",
+                    speed = 1.2f,
+                    loop = true,
+                    playOnAwake = true,
+                    crossFadeSeconds = 0.4f,
+                    applyRootMotion = true,
+                ),
+            ),
+        )
+        assertNotNull(hero)
         manager.saveScene(project, scene)
 
         val (_, reopened) = manager.openProject(project.rootDir)
-        val reopenedWarden = reopened.objects.values.first { it.name == "Warden" }
-        val reopenedAnimator = reopenedWarden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
+        val reopenedHero = reopened.objects.values.first { it.name == "AnimatedRacer" }
+        val reopenedAnimator = reopenedHero.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
         assertNotNull(reopenedAnimator)
         assertEquals(2, reopenedAnimator!!.clipPaths.size)
         assertEquals(0.4f, reopenedAnimator.crossFadeSeconds, 0.0001f)
         assertTrue(reopenedAnimator.applyRootMotion)
-        assertEquals("warden_robot_Idle", reopenedAnimator.defaultClip)
+        assertEquals("idle", reopenedAnimator.defaultClip)
+        assertEquals(1.2f, reopenedAnimator.speed, 0.0001f)
         assertFalse(reopenedAnimator.clipPaths.any { it.isBlank() })
     }
 }

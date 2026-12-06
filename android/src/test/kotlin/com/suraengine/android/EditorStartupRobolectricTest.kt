@@ -153,39 +153,26 @@ class EditorStartupRobolectricTest {
     }
 
     @Test
-    fun testBothFlagshipDemoTemplatesBuildPlayableScenes() {
+    fun testApexDriftDemoTemplateBuildsPlayableScene() {
         val controller = Robolectric.buildActivity(EditorActivity::class.java).setup()
         val activity = controller.get()
         val workspace = (activity.application as SuraApplication).workspace
 
-        // ---- DeadZone 2D ----
-        val deadZone = workspace.createNewProject("DeadZoneTest", ProjectTemplate.ZOMBIE_SHOOTER_2D)
-        val dzScene = workspace.editorScene
-        assertEquals(DimensionMode.MODE_2D, deadZone.config.defaultDimensionMode)
-        assertNotNull(dzScene.findByName("Survivor"))
-        assertNotNull(dzScene.findByName("Zombie_Walker_1"))
-        assertNotNull(dzScene.findByName("Zombie_Runner_2"))
-        assertNotNull(dzScene.findByName("Zombie_Brute_3"))
-        assertNotNull(dzScene.findByName("Medkit_Pickup"))
-        assertNotNull(dzScene.findByName("AmmoCrate_Pickup"))
-        assertNotNull(dzScene.findByName("TracerBullet"))
-        assertNotNull(dzScene.findByName("MuzzleFlash"))
-        assertTrue(workspace.assetDatabase!!.exists("Assets/Textures/Characters/zombie_brute.png"))
-        assertTrue(workspace.assetDatabase!!.exists("Assets/Audio/sfx_gunshot.wav"))
-        assertTrue(workspace.assetDatabase!!.exists("Assets/Textures/VFX/muzzle_flash.png"))
-
-        // ---- Apex Drift 3D ----
         val apex = workspace.createNewProject("ApexDriftTest", ProjectTemplate.CAR_RACING_3D)
         val carScene = workspace.editorScene
         assertEquals(DimensionMode.MODE_3D, apex.config.defaultDimensionMode)
         assertNotNull(carScene.findByName("GT_Racer"))
-        assertNotNull(carScene.findByName("Track_Asphalt"))
+        assertNotNull(carScene.findByName("Track_Segment_0"))
+        assertNotNull(carScene.findByName("TrackCorner_0"))
+        assertNotNull(carScene.findByName("StartFinish"))
+        assertNotNull(carScene.findByName("Checkpoint_1"))
         assertNotNull(carScene.findByName("BoostPad_1"))
-        assertNotNull(carScene.findByName("BoostPad_2"))
         assertNotNull(carScene.findByName("StuntRamp_1"))
         assertNotNull(carScene.findByName("CarHeadlight_L"))
         assertNotNull(carScene.findByName("CarHeadlight_R"))
         assertNotNull(carScene.findByName("MainCamera3D"))
+        assertNotNull(carScene.findByName("PitBuilding"))
+        assertNotNull(carScene.findByName("Opponent_Vex"))
         assertTrue(carScene.fogEnabled)
         assertTrue(carScene.shadowsEnabled)
         assertTrue(workspace.assetDatabase!!.exists("Assets/Models/sports_car_3d.obj"))
