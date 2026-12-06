@@ -68,7 +68,8 @@ class Animation3DPlayer(
         val nodes = instance.model.nodes
         for (i in 0 until nodes.size) {
             val node = nodes.get(i)
-            for (raw in listOfNotNull(node.id, node.name)) {
+            // libGDX nodes only carry an id (the GLB builder writes the node's display name).
+            for (raw in listOfNotNull(node.id)) {
                 val normalized = Skeleton3D.normalizeName(raw)
                 putIfAbsent(normalized, node)
                 putIfAbsent(normalized.replace(Regex("\\s+\\d+$"), ""), node)
