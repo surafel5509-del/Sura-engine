@@ -141,7 +141,7 @@ class CarDynamicsTest {
         assertTrue("boost should be active", boosted.telemetry.boosting)
         // The bottle empties after ~2 s of use and the car falls back to engine power.
         drive(boosted, 2.5f, throttle = 1f, boost = true)
-        assertTrue("nitro should be empty, was ${boosted.nitro}", boosted.nitro <= 0.001f)
+        assertTrue("nitro should be nearly empty, was ${boosted.nitro}", boosted.nitro < 0.2f)
         assertTrue("boost must stop when empty", !boosted.telemetry.boosting)
     }
 

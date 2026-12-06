@@ -78,6 +78,7 @@ class CarDynamics(
 
     private val reverseSpeedLimit: Float = minOf(spec.topSpeedMs() * 0.35f, 9f)
     private var gripLateralG = 0f
+    private var nitroLocked = false
     private var throttleInput = 0f
     private var brakeInput = 0f
     private var shiftTimer = 0f
@@ -135,6 +136,7 @@ class CarDynamics(
         driftTimer = 0f
         isSliding = false
         boosting = false
+        nitroLocked = false
         if (resetNitro) nitro = spec.nitroCapacity * 0.6f
     }
 
@@ -213,7 +215,11 @@ class CarDynamics(
         }
         if (shiftTimer > 0.02f) driveForce *= 0.15f // torque cut while shifting
 
-        boosting = boost && nitro > 0.01f && throttleIn > 0.15f && gear > 0
+        // Hysteresis: an empty bottle locks the boost until it has recharged a quarter tank, so the
+        // nitro cannot stutter on and off at 0 %.
+        if (nitro <= 0.001f) nitroLocked = true
+        if (nitro >= spec.nitroCapacity * 0.25f) nitroLocked = false
+        boosting = boost && !nitroLocked && nitro > 0.01f && throttleIn > 0.15f && gear > 0
         if (boosting) {
             driveForce += spec.nitroForceN * throttleIn
             nitro = (nitro - 0.32f * dt).coerceAtLeast(0f)
