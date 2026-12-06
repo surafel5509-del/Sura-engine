@@ -278,6 +278,14 @@ class SceneRenderer3D(
             val mesh = go.getComponent<MeshRendererComponent>()?.takeIf { it.enabled } ?: continue
             if (mesh.shadingMode == MaterialShadingMode.WIREFRAME || mesh.wireframe) continue
 
+            // A SkeletalAnimatorComponent added/removed after the instance was cached must rebuild the
+            // cached entry so the rig starts (or stops) animating without a scene reload.
+            instanceCache[go.id]?.let { existing ->
+                val hasSkeletal = go.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
+                    ?.takeIf { it.enabled && it.hasClips } != null
+                if (hasSkeletal != (existing.anim3D != null)) instanceCache.remove(go.id)
+            }
+
             val usesCustomModel = mesh.primitiveType == PrimitiveMeshType.CUSTOM_MODEL && mesh.modelAssetPath.isNotBlank()
             val modelKey = if (usesCustomModel) "model:${mesh.modelAssetPath}" else "prim:${mesh.primitiveType.name}"
 
