@@ -260,7 +260,7 @@ class SuraEngineCoreTest {
             pm.writeRecoverySnapshot(proj, scene)
             val recovered = pm.getLatestRecoverySnapshot(proj)
             assertNotNull(recovered)
-            assertEquals("SampleScene", recovered!!.second.name)
+            assertEquals(ProjectManager.SCENE_NAME, recovered!!.second.name)
 
             // Verify textured starter scene assets are installed with 0 missing references
             assertTrue(db.exists("Assets/Textures/Characters/hero.png"))
@@ -626,7 +626,7 @@ class SuraEngineCoreTest {
             val track = com.suraengine.core.vehicle.TrackDefinitionReader(scene).read()
             assertEquals("scene gates should be used when the template authors them", 10, track.gates.size)
             assertTrue(track.gates.first().isStartFinish)
-            assertEquals("SampleScene", track.name)
+            assertEquals(ProjectManager.SCENE_NAME, track.name)
             assertTrue(track.totalLengthMeters() > 600f)
 
             // Every checkpoint marker sits on the racing surface.

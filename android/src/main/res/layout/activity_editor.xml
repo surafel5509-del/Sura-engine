@@ -65,7 +65,7 @@
             android:gravity="center_vertical"
             android:maxLines="1"
             android:paddingHorizontal="8dp"
-            android:text="SuraPlatformerPro / SampleScene"
+            android:text="ApexDrift / ApexDriftCircuit"
             android:textColor="@color/sura_text_secondary"
             android:textSize="10.5sp" />
     </LinearLayout>

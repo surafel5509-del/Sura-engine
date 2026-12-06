@@ -155,6 +155,11 @@ object ProjectSerializer {
 }
 
 class ProjectManager(private val workspaceRoot: Path) {
+    companion object {
+        /** Name of the scene every starter template is authored into. */
+        const val SCENE_NAME = "ApexDriftCircuit"
+    }
+
     private val recentIndexFile: Path = workspaceRoot.resolve(".sura-recent-projects.json")
 
     init {
@@ -420,7 +425,7 @@ class ProjectManager(private val workspaceRoot: Path) {
         // Install built-in high-resolution pixel art, terrain, props, 3D models & WAV SFX starter pack
         BuiltInAssetPackGenerator.installStarterPack(project.rootDir)
 
-        val scene = Scene(name = "SampleScene", dimensionMode = template.defaultMode)
+        val scene = Scene(name = SCENE_NAME, dimensionMode = template.defaultMode)
         when (template) {
             ProjectTemplate.CAR_RACING_3D -> ApexDriftTemplate.populate(scene)
         }
