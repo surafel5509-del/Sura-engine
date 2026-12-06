@@ -17,7 +17,7 @@ class SuraBuildPipelineTest {
         val outDir = tmpRoot.resolve("exports")
         try {
             val pm = ProjectManager(tmpRoot.resolve("workspace"))
-            val (project, _) = pm.createProject("SpaceRunner", ProjectTemplate.PLATFORMER_2D, "com.sura.spacerunner")
+            val (project, _) = pm.createProject("SpaceRunner", ProjectTemplate.CAR_RACING_3D, "com.sura.spacerunner")
 
             // Invalid package name rejected cleanly
             val badCfg = AndroidBuildConfig(packageName = "InvalidPkg", applicationName = "SpaceRunner")
