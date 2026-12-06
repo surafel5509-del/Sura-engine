@@ -61,27 +61,6 @@ data class RecentProjectEntry(
     val dimensionMode: DimensionMode,
 )
 
-/** Placement helper for the DeadZone 2D barricade ring. */
-private data class BarricadeSpec(
-    val name: String,
-    val x: Float,
-    val y: Float,
-    val width: Float,
-    val height: Float,
-)
-
-/** Infected archetype used by the DeadZone 2D flagship template. */
-private data class InfectedSpec(
-    val name: String,
-    val texture: String,
-    val size: Float,
-    val chaseSpeed: Float,
-    val x: Float,
-    val y: Float,
-    val className: String,
-    val tint: String,
-)
-
 data class SuraProject(
     val rootDir: Path,
     val config: ProjectConfig,
