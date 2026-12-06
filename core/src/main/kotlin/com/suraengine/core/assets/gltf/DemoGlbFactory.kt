@@ -164,14 +164,14 @@ object DemoGlbFactory {
     }
 
     private fun boxGeometry(): Triple<FloatArray, FloatArray, ShortArray> {
-        val faces = listOf(
+        val faces: List<Pair<FloatArray, FloatArray>> = listOf(
             // normal, then 4 corners (counter-clockwise seen from outside)
-            Triple(floatArrayOf(0f, 0f, 1f), floatArrayOf(-0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f)),
-            Triple(floatArrayOf(0f, 0f, -1f), floatArrayOf(0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f)),
-            Triple(floatArrayOf(1f, 0f, 0f), floatArrayOf(0.5f, -0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f)),
-            Triple(floatArrayOf(-1f, 0f, 0f), floatArrayOf(-0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, -0.5f)),
-            Triple(floatArrayOf(0f, 1f, 0f), floatArrayOf(-0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f)),
-            Triple(floatArrayOf(0f, -1f, 0f), floatArrayOf(-0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f)),
+            Pair(floatArrayOf(0f, 0f, 1f), floatArrayOf(-0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f)),
+            Pair(floatArrayOf(0f, 0f, -1f), floatArrayOf(0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f)),
+            Pair(floatArrayOf(1f, 0f, 0f), floatArrayOf(0.5f, -0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f)),
+            Pair(floatArrayOf(-1f, 0f, 0f), floatArrayOf(-0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, -0.5f)),
+            Pair(floatArrayOf(0f, 1f, 0f), floatArrayOf(-0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f)),
+            Pair(floatArrayOf(0f, -1f, 0f), floatArrayOf(-0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f)),
         )
         val positions = FloatArray(24 * 3)
         val normals = FloatArray(24 * 3)

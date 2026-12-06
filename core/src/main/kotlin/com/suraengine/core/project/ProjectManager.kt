@@ -1309,13 +1309,12 @@ class ProjectManager(private val workspaceRoot: Path) {
                             metallic = 0.35f,
                             roughness = 0.55f,
                         ),
-                        AnimatorComponent(
-                            animationClipPath = "",
-                            defaultClipName = "warden_robot_Idle",
+                        SkeletalAnimatorComponent(
+                            clipPaths = clipPaths,
+                            defaultClip = "warden_robot_Idle",
                             speed = 1f,
                             loop = true,
                             playOnAwake = true,
-                            skeletalClipPaths = clipPaths,
                             crossFadeSeconds = 0.25f,
                         ),
                         AudioSourceComponent(audioAssetPath = "Assets/Audio/jump.wav", volume = 0.5f),

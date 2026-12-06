@@ -308,10 +308,10 @@ class SceneRenderer3D(
                 val glbSkinner = glb?.takeIf { it.skinned.isNotEmpty() }?.let { CpuSkinner(it) }
                 // Engine animation system: takes over from the raw glTF player when the object owns
                 // AnimatorComponent clip assets (cross-fades, state machine, root motion).
-                val animator = go.getComponent<com.suraengine.core.components.AnimatorComponent>()
-                    ?.takeIf { it.enabled && it.hasSkeletalClips }
+                val animator = go.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
+                    ?.takeIf { it.enabled && it.hasClips }
                 val anim3D = if (animator != null) {
-                    val clips = assetCache.getAnimationClips3D(animator.skeletalClipPaths)
+                    val clips = assetCache.getAnimationClips3D(animator.validClipPaths())
                     if (clips.isEmpty()) {
                         null
                     } else {
@@ -328,7 +328,7 @@ class SceneRenderer3D(
                                 Animation3DPlayer.locomotionMachine(clips)
                             }
                             if (machine != null) useStateMachine(machine)
-                            val requested = animator.defaultClipName.takeIf { it.isNotBlank() }
+                            val requested = animator.defaultClip.takeIf { it.isNotBlank() }
                             if (requested != null && machine == null) play(requested)
                             if (animator.playOnAwake) resume() else pause()
                         }
@@ -395,12 +395,12 @@ class SceneRenderer3D(
 
             // Engine animation system (AnimatorComponent) — edit-mode preview and PLAY playback.
             cached.anim3D?.let { player ->
-                val animator = go.getComponent<com.suraengine.core.components.AnimatorComponent>()
+                val animator = go.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
                 if (animator != null) {
                     player.speed = animator.speed
                     player.loop = animator.loop
-                    if (animator.isPlaying && !player.playing && animator.playOnAwake) player.resume()
-                    val requested = animator.defaultClipName.takeIf { it.isNotBlank() }
+                    if (animator.isPlaying && !player.playing) player.resume()
+                    val requested = animator.defaultClip.takeIf { it.isNotBlank() }
                     if (requested != null && requested != cached.requestedClip && player.hasClip(requested) && player.machine == null) {
                         player.play(requested, animator.crossFadeSeconds)
                         cached.requestedClip = requested

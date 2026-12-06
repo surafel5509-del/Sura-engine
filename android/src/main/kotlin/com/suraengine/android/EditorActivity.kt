@@ -25,8 +25,8 @@ import com.suraengine.android.ui.*
 import com.suraengine.core.animation.AnimationAuthoring
 import com.suraengine.core.animation3d.AnimationLibrary3D
 import com.suraengine.core.assets.gltf.GlbReader
-import com.suraengine.core.components.AnimatorComponent
 import com.suraengine.core.components.MeshRendererComponent
+import com.suraengine.core.components.SkeletalAnimatorComponent
 import com.suraengine.core.assets.gltf.GlbSeverity
 import com.suraengine.core.animation.TrackTargetProperty
 import com.suraengine.core.assets.AssetCategory
@@ -144,10 +144,10 @@ class EditorActivity : AppCompatActivity(), AndroidFragmentApplication.Callbacks
         val prefix = file.fileName.toString().substringBeforeLast('.')
         val library = AnimationLibrary3D()
         val result = library.importFromModel(project.rootDir, asset, prefix = prefix)
-        val animator = go.getComponent<AnimatorComponent>()
-            ?: AnimatorComponent().also { go.addComponent(it) }
-        animator.skeletalClipPaths = library.assets.map { it.relativePath }
-        animator.defaultClipName = result.clips.firstOrNull()?.name.orEmpty()
+        val animator = go.getComponent<SkeletalAnimatorComponent>()
+            ?: SkeletalAnimatorComponent().also { go.addComponent(it) }
+        animator.clipPaths = library.assets.map { it.relativePath }
+        animator.defaultClip = result.clips.firstOrNull()?.name.orEmpty()
         animator.playOnAwake = true
         animator.isPlaying = true
         workspace.markDirty("Imported ${result.clips.size} animation clip(s)")

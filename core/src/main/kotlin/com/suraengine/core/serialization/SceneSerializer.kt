@@ -327,18 +327,21 @@ object SceneSerializer {
                 o.put("speed", c.speed)
                 o.put("loop", c.loop)
                 o.put("playOnAwake", c.playOnAwake)
-                if (c.skeletalClipPaths.isNotEmpty()) {
-                    val clips = JsonValue.JArray()
-                    c.skeletalClipPaths.forEach { clips.add(it) }
-                    o.put("skeletalClipPaths", clips)
-                }
-                if (c.stateMachinePath.isNotBlank()) o.put("stateMachinePath", c.stateMachinePath)
+            }
+            is SkeletalAnimatorComponent -> {
+                val clips = JsonValue.JArray()
+                c.clipPaths.forEach { clips.add(it) }
+                o.put("clipPaths", clips)
+                o.put("defaultClip", c.defaultClip)
+                o.put("speed", c.speed)
+                o.put("loop", c.loop)
+                o.put("playOnAwake", c.playOnAwake)
+                o.put("isPlaying", c.isPlaying)
                 o.put("crossFadeSeconds", c.crossFadeSeconds)
-                if (c.applyRootMotion) {
-                    o.put("applyRootMotion", true)
-                    o.put("rootMotionBone", c.rootMotionBone)
-                }
-                if (c.locomotionSpeedScale != 1f) o.put("locomotionSpeedScale", c.locomotionSpeedScale)
+                o.put("stateMachinePath", c.stateMachinePath)
+                o.put("applyRootMotion", c.applyRootMotion)
+                o.put("rootMotionBone", c.rootMotionBone)
+                o.put("locomotionSpeedScale", c.locomotionSpeedScale)
             }
             is ParticleEmitterComponent -> {
                 o.put("maxParticles", c.maxParticles)
@@ -575,15 +578,23 @@ object SceneSerializer {
                 loop = o.bool("loop", true),
                 playOnAwake = o.bool("playOnAwake", true),
                 enabled = enabled,
-                skeletalClipPaths = o.array("skeletalClipPaths")?.items
+            )
+            SkeletalAnimatorComponent.TYPE_ID -> SkeletalAnimatorComponent(
+                clipPaths = o.array("clipPaths")?.items
                     ?.mapNotNull { (it as? JsonValue.JString)?.value }
                     ?.filter { it.isNotBlank() }
                     ?: emptyList(),
+                defaultClip = o.string("defaultClip"),
+                speed = o.float("speed", 1f),
+                loop = o.bool("loop", true),
+                playOnAwake = o.bool("playOnAwake", true),
+                isPlaying = o.bool("isPlaying", true),
+                crossFadeSeconds = o.float("crossFadeSeconds", 0.25f),
                 stateMachinePath = o.string("stateMachinePath"),
-                crossFadeSeconds = o.float("crossFadeSeconds", 0.2f),
                 applyRootMotion = o.bool("applyRootMotion", false),
                 rootMotionBone = o.string("rootMotionBone", "Hips"),
                 locomotionSpeedScale = o.float("locomotionSpeedScale", 1f),
+                enabled = enabled,
             )
             ParticleEmitterComponent.TYPE_ID -> ParticleEmitterComponent(
                 maxParticles = o.int("maxParticles", 64),

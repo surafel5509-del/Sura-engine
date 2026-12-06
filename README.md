@@ -101,14 +101,14 @@ and in PLAY mode.
   manifest, tolerant loading (a broken clip is reported, the rest still load).
 - **Editor** — new menu action **Assets ▸ Import Animations From Selected Model…** imports the
   selected GLB's clips, attaches an `AnimatorComponent` and fills its clip list.
-- **Inspector** — the Animator card gains 3D clip paths, state machine path, cross-fade seconds,
-  locomotion scale, root-motion toggle and root bone.
+- **Inspector** — a new **Skeletal Animator 3D** card edits clip assets, state machine path, speed,
+  cross-fade seconds, play/loop, root-motion toggle and root bone.
 
 ### Playback
 - `Animation3DPlayer` (runtime-gdx) writes sampled poses onto the libGDX `ModelInstance` nodes and
   calls `calculateTransforms()`, so skinning (CPU palette or GPU bone uniforms) deforms the mesh.
   It runs in **EDIT and PLAY** — the viewport previews the rig while you scrub/animate.
-- Driven by `AnimatorComponent`: clip selection with cross-fades, speed, loop, play-on-awake,
+- Driven by `SkeletalAnimatorComponent` (a sibling of the 2D `AnimatorComponent`): clip selection with cross-fades, speed, loop, play-on-awake,
   measured locomotion speed → state machine `speed` parameter, optional root-motion write-back.
 - Script API: `animator.play("Wave")`, `animator.pause()`, `animator.resume()`,
   `animator.setSpeed(1.4)`, `animator.setLoop(1)`, `animator.isPlaying()`, `animator.getClipName()`.
@@ -138,7 +138,7 @@ Ships a **generated rigged GLB** (`DemoGlbFactory` → `warden_robot.glb`: box r
 pivots, `Idle` and `Wave` node-transform clips) which the template imports **through the normal
 pipeline** — so the project contains `Assets/Models/warden_robot.glb`, two
 `Assets/Animations3D/warden_robot_*.suraanim3d.json` clips and a manifest. The `Warden` object uses
-`MeshRendererComponent(CUSTOM_MODEL)` + `AnimatorComponent(skeletalClipPaths = …)`, and
+`MeshRendererComponent(CUSTOM_MODEL)` + `SkeletalAnimatorComponent(clipPaths = …)`, and
 `WardenController3D.java` turns the robot with A/D, walks with W/S (feed-forward + clip speed), jumps
 with SPACE and plays `Wave` on ACT, while `OrbitCameraRig.java` circles the character with
 `scene.setCamera3D`. The valley adds a terrain plate, six emissive crystals, moonlight and a point

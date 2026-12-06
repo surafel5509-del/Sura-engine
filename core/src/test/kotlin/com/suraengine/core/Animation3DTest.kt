@@ -377,7 +377,7 @@ class Animation3DTest {
         val runner = scene.objects.values.firstOrNull { it.name == "Runner" }
         assertNotNull("Runner object missing", runner)
         val animator = runner!!.getComponent<com.suraengine.core.components.AnimatorComponent>()
-        assertNotNull("Runner needs an AnimatorComponent", animator)
+        assertNotNull("Runner needs a 2D AnimatorComponent", animator)
         assertTrue("Runner clip asset missing", Files.exists(project.rootDir.resolve(animator!!.animationClipPath)))
         assertTrue(
             "Runner script missing",
@@ -397,13 +397,13 @@ class Animation3DTest {
         assertTrue("Warden must use the imported GLB", mesh!!.modelAssetPath.endsWith(".glb"))
         assertTrue(Files.exists(project.rootDir.resolve(mesh.modelAssetPath)))
 
-        val animator = warden.getComponent<com.suraengine.core.components.AnimatorComponent>()
-        assertNotNull("Warden needs an AnimatorComponent", animator)
-        assertEquals("two clips should be imported", 2, animator!!.skeletalClipPaths.size)
-        animator.skeletalClipPaths.forEach { path ->
+        val animator = warden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
+        assertNotNull("Warden needs a SkeletalAnimatorComponent", animator)
+        assertEquals("two clips should be imported", 2, animator!!.clipPaths.size)
+        animator.clipPaths.forEach { path ->
             assertTrue("missing 3D clip $path", Files.exists(project.rootDir.resolve(path)))
         }
-        assertEquals("warden_robot_Idle", animator.defaultClipName)
+        assertEquals("warden_robot_Idle", animator.defaultClip)
         assertTrue(scene.objects.values.count { it.name.startsWith("Crystal_") } == 6)
         assertTrue(scene.objects.values.any { it.name == "Moonlight" })
     }
@@ -413,19 +413,19 @@ class Animation3DTest {
         val manager = ProjectManager(tempRoot)
         val (project, scene) = manager.createProject("AnimatorSaveCheck", ProjectTemplate.CRYSTAL_VALLEY_3D)
         val warden = scene.objects.values.first { it.name == "Warden" }
-        val animator = warden.getComponent<com.suraengine.core.components.AnimatorComponent>()!!
+        val animator = warden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()!!
         animator.crossFadeSeconds = 0.4f
         animator.applyRootMotion = true
         manager.saveScene(project, scene)
 
         val (_, reopened) = manager.openProject(project.rootDir)
         val reopenedWarden = reopened.objects.values.first { it.name == "Warden" }
-        val reopenedAnimator = reopenedWarden.getComponent<com.suraengine.core.components.AnimatorComponent>()
+        val reopenedAnimator = reopenedWarden.getComponent<com.suraengine.core.components.SkeletalAnimatorComponent>()
         assertNotNull(reopenedAnimator)
-        assertEquals(2, reopenedAnimator!!.skeletalClipPaths.size)
+        assertEquals(2, reopenedAnimator!!.clipPaths.size)
         assertEquals(0.4f, reopenedAnimator.crossFadeSeconds, 0.0001f)
         assertTrue(reopenedAnimator.applyRootMotion)
-        assertEquals("warden_robot_Idle", reopenedAnimator.defaultClipName)
-        assertFalse(reopenedAnimator.skeletalClipPaths.any { it.isBlank() })
+        assertEquals("warden_robot_Idle", reopenedAnimator.defaultClip)
+        assertFalse(reopenedAnimator.clipPaths.any { it.isBlank() })
     }
 }

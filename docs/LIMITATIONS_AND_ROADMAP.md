@@ -93,12 +93,12 @@ Transparency about what was directly compiled and executed during development ve
 | Skeleton evaluation | **Done** — hierarchy, rest pose, world matrices, skinning palette, bone head positions. |
 | CPU skinning | **Done** — `CpuSkinner` (4 influences, normal rotation), used for imported skinned GLBs. |
 | GPU skinning | **Not yet** — the stock libGDX shader has no bone uniform array; CPU path caps rigs at ~40k skinned vertices. |
-| Playback in EDIT + PLAY | **Done** — `Animation3DPlayer` writes node TRS and calls `calculateTransforms()`; `AnimatorComponent` cross-fades, speed/loop/auto-play, measured-speed locomotion parameter, optional root-motion write-back. |
+| Playback in EDIT + PLAY | **Done** — `Animation3DPlayer` writes node TRS and calls `calculateTransforms()`; `SkeletalAnimatorComponent` cross-fades, speed/loop/auto-play, measured-speed locomotion parameter, optional root-motion write-back. |
 | Script control | **Done** — `animator.play/pause/resume/setSpeed/setLoop/isPlaying/getClipName`. |
 | Morph targets | **Partial** — imported and stored (`MorphChannel3D`) but not rendered. |
 | Clip events → audio | **Not yet** — events are exposed to code only. |
 | Timeline UI | **Partial** — transform-clip authoring with scrub; no bezier tangents, no bone-graph curve editing, no IK. |
-| Import UI | **Done** — GLB import writes clips automatically; **Assets ▸ Import Animations From Selected Model…** re-imports and wires an `AnimatorComponent`; inspector edits clip list, state machine, cross-fade, root motion. |
+| Import UI | **Done** — GLB import writes clips automatically; **Assets ▸ Import Animations From Selected Model…** re-imports and wires a `SkeletalAnimatorComponent`; inspector edits clip list, state machine, cross-fade, root motion. |
 | Neon Runner 2D template | **Done** — parallax layer stack, baked `NeonRun` clip, gravity/jump/dash controller, HUD, collectibles, particles. |
 | Crystal Valley 3D template | **Done** — generated rigged GLB imported through the real pipeline, two clips, animated `Warden` with `AnimatorComponent`, orbit camera script, terrain + crystals + lighting. |
 | Crimson Dune open-world driving (v4.2) | **Removed** — template, runtime, generator, vehicle simulation and tests deleted; `README.md` and this document no longer advertise it. |

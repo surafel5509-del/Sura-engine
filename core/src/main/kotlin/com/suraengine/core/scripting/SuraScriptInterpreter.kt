@@ -1,6 +1,7 @@
 package com.suraengine.core.scripting
 
 import com.suraengine.core.components.AnimatorComponent
+import com.suraengine.core.components.SkeletalAnimatorComponent
 import com.suraengine.core.components.AudioSourceComponent
 import com.suraengine.core.components.Rigidbody2DComponent
 import com.suraengine.core.components.Rigidbody3DComponent
@@ -808,30 +809,45 @@ class SuraScriptInterpreter(
                     else -> 0.0
                 }
                 "animator" -> {
-                    val animator = ctx.gameObject.getComponent<AnimatorComponent>()
+                    val twin = ctx.gameObject.getComponent<AnimatorComponent>()
+                    val skeletal = ctx.gameObject.getComponent<SkeletalAnimatorComponent>()
                     when (method) {
-                        // Named clip (from the AnimatorComponent's clip list) with a cross-fade.
-                        "play" -> {
-                            if (animator != null) {
-                                animator.defaultClipName = argS(0)
-                                animator.isPlaying = true
+                        // Named clip with a cross-fade (3D rig first, then the 2D timeline animator).
+                        "play", "playClip" -> {
+                            if (skeletal != null) {
+                                skeletal.defaultClip = argS(0)
+                                skeletal.isPlaying = true
+                            } else if (twin != null) {
+                                twin.defaultClipName = argS(0)
+                                twin.isPlaying = true
                             }
                             1.0
                         }
-                        "playClip" -> {
-                            if (animator != null) {
-                                animator.defaultClipName = argS(0)
-                                animator.isPlaying = true
-                            }
-                            1.0
+                        "pause" -> {
+                            skeletal?.isPlaying = false
+                            twin?.isPlaying = false
+                            0.0
                         }
-                        "pause" -> { animator?.isPlaying = false; 0.0 }
-                        "resume" -> { animator?.isPlaying = true; 0.0 }
-                        "setSpeed" -> { animator?.speed = argF(0, 1f); 0.0 }
-                        "getSpeed" -> (animator?.speed ?: 1f).toDouble()
-                        "setLoop" -> { animator?.loop = argF(0, 1f) > 0.5f; 0.0 }
-                        "getClipName" -> animator?.defaultClipName ?: ""
-                        "isPlaying" -> if (animator?.isPlaying == true) 1.0 else 0.0
+                        "resume" -> {
+                            skeletal?.isPlaying = true
+                            twin?.isPlaying = true
+                            0.0
+                        }
+                        "setSpeed" -> {
+                            skeletal?.speed = argF(0, 1f)
+                            twin?.speed = argF(0, 1f)
+                            0.0
+                        }
+                        "getSpeed" -> (skeletal?.speed ?: twin?.speed ?: 1f).toDouble()
+                        "setLoop" -> {
+                            val looping = argF(0, 1f) > 0.5f
+                            skeletal?.loop = looping
+                            twin?.loop = looping
+                            0.0
+                        }
+                        "getClipName" -> skeletal?.defaultClip ?: twin?.defaultClipName ?: ""
+                        "isPlaying" -> if (skeletal?.isPlaying == true || twin?.isPlaying == true) 1.0 else 0.0
+                        "hasClips" -> if (skeletal?.hasClips == true) 1.0 else 0.0
                         else -> 0.0
                     }
                 }

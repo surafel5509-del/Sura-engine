@@ -395,7 +395,6 @@ data class AudioListenerComponent(
 }
 
 data class AnimatorComponent(
-    /** 2D timeline clip (`Assets/Animations/*.suraanim.json`) applied to the object transform. */
     var animationClipPath: String = "",
     var defaultClipName: String = "",
     var speed: Float = 1f,
@@ -404,37 +403,10 @@ data class AnimatorComponent(
     var currentTime: Float = 0f,
     var isPlaying: Boolean = false,
     override var enabled: Boolean = true,
-    /**
-     * 3D skeletal clip assets (`Assets/Animations3D/*.suraanim3d.json`) this animator owns.
-     * When the object also has a custom model, the first clip starts on awake and every clip is
-     * addressable by name at runtime (state machine or script).
-     */
-    var skeletalClipPaths: List<String> = emptyList(),
-    /**
-     * Optional animation state machine (`Assets/Animations3D/<name>.states.json`). When present the
-     * animator evaluates transitions (idle → walk → run, …) instead of looping one clip.
-     */
-    var stateMachinePath: String = "",
-    /** Seconds spent cross-fading into a newly requested clip. 0 = hard cut. */
-    var crossFadeSeconds: Float = 0.2f,
-    /** Move the game object by the root bone's animated translation (locomotion without root-motion drift). */
-    var applyRootMotion: Boolean = false,
-    /** Bone (node name) that carries locomotion motion for [applyRootMotion]. */
-    var rootMotionBone: String = "Hips",
-    /** Normalised speed that drives the state machine's `speed` parameter. */
-    var locomotionSpeedScale: Float = 1f,
 ) : SuraComponent() {
     override val typeId: String = TYPE_ID
 
-    override fun deepCopy(): AnimatorComponent = copy(skeletalClipPaths = skeletalClipPaths.toList())
-
-    /** All clip paths, 2D first, de-duplicated; empty entries dropped. */
-    fun allClipPaths(): List<String> = buildList {
-        if (animationClipPath.isNotBlank()) add(animationClipPath)
-        addAll(skeletalClipPaths.filter { it.isNotBlank() })
-    }.distinct()
-
-    val hasSkeletalClips: Boolean get() = skeletalClipPaths.any { it.isNotBlank() }
+    override fun deepCopy(): AnimatorComponent = copy()
 
     companion object {
         const val TYPE_ID = "Animator"

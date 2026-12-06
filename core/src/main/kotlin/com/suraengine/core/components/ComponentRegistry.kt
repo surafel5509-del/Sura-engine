@@ -181,6 +181,15 @@ class ComponentRegistry {
         )
         register(
             ComponentDescriptor(
+                typeId = SkeletalAnimatorComponent.TYPE_ID,
+                displayName = "Skeletal Animator 3D",
+                category = ComponentCategory.ANIMATION,
+                description = "Plays imported 3D skeletal clips with cross-fades, state machines and root motion.",
+                factory = { SkeletalAnimatorComponent() },
+            ),
+        )
+        register(
+            ComponentDescriptor(
                 typeId = ParticleEmitterComponent.TYPE_ID,
                 displayName = "Particle Emitter",
                 category = ComponentCategory.EFFECTS,
