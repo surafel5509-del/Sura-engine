@@ -105,6 +105,9 @@ class RaceSessionTest {
         assertTrue(session.track.isOnTrack(grid, tolerance = 12f))
 
         tick(session, 3.1f)
+        // Gates only count in order, so take checkpoint 1 on the way to checkpoint 2.
+        val gate1 = session.track.gates[1]
+        session.update(dt, gate1.position, forwardFromHeading(session.track.headingAtGate(1)), 30f)
         val gate2 = session.track.gates[2]
         session.update(dt, gate2.position, forwardFromHeading(session.track.headingAtGate(2)), 30f)
         val (respawn, heading) = session.respawnPose()

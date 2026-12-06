@@ -77,6 +77,7 @@ class CarDynamics(
         private set
 
     private val reverseSpeedLimit: Float = minOf(spec.topSpeedMs() * 0.35f, 9f)
+    private var gripLateralG = 0f
     private var throttleInput = 0f
     private var brakeInput = 0f
     private var shiftTimer = 0f
@@ -108,7 +109,7 @@ class CarDynamics(
             boosting = boosting,
             sliding = isSliding,
             surface = surface,
-            lateralG = if (spec.massKg > 0f) kotlin.math.abs(yawRate * speed) / 9.81f else 0f,
+            lateralG = gripLateralG,
             longestDriftSeconds = longestDrift,
         )
 
@@ -270,6 +271,7 @@ class CarDynamics(
             (0.9f + spec.downforceCoefficient * speedAbs * speedAbs / 900f)
         val maxYaw = if (speedAbs > 0.5f) lateralGrip / speedAbs else 3.5f
         var yaw = desiredYaw.coerceIn(-maxYaw, maxYaw)
+        gripLateralG = kotlin.math.abs(yaw * speed) / 9.81f
         if (handbrakeIn > 0.15f && speedAbs > 4f) {
             // Handbrake breaks the rear loose: extra rotation in the steering direction.
             yaw += steerIn * handbrakeIn * (1.15f + speedAbs / 40f).coerceAtMost(2.2f)
@@ -288,7 +290,8 @@ class CarDynamics(
         lateralSpeed = speed * sin(slipAngle)
         // Sliding scrubs speed and adds tyre smoke-worthy yaw.
         if (isSliding) {
-            speed -= lateralSpeed * 0.55f * dt * 8f * if (speed > 0f) 1f else -1f
+            // A slide scrubs speed and rotates the car — but it must stay controllable.
+            speed -= abs(lateralSpeed) * 0.35f * dt * if (speed > 0f) 1f else -1f
             yawRate += slipAngle * 0.6f
         }
         if (isSliding && abs(lateralSpeed) > 1.5f) {

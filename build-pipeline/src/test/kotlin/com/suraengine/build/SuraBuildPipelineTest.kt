@@ -47,7 +47,7 @@ class SuraBuildPipelineTest {
             assertTrue(entryNames.contains("android/AndroidManifest.xml"))
             assertTrue(entryNames.contains("android/src/main/java/com/sura/spacerunner/AndroidLauncher.java"))
             assertTrue(entryNames.contains("core/src/main/java/com/suraengine/runtime/SuraExportedGame.java"))
-            assertTrue(entryNames.contains("core/src/main/java/scripts/PlatformerController.java"))
+            assertTrue(entryNames.contains("assets/Assets/Models/sports_car_3d.obj"))
             assertTrue(entryNames.contains("assets/project.suraproj.json"))
             assertTrue(entryNames.contains("assets/Scenes/MainScene.surascene.json"))
             assertTrue(entryNames.contains(".github/workflows/build-android.yml"))

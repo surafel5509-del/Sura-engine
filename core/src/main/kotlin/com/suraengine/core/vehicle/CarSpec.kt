@@ -62,16 +62,18 @@ data class CarSpec(
     fun powerHp(): Int = ((maxTorqueNm * torquePeakRpm * 2.0 * Math.PI / 60.0) / 745.7).toInt()
 
     fun topSpeedMs(): Float {
-        var speed = 1f
-        while (speed < 140f) {
-            val rpm = engineRpmFor(speed, gearCount)
-            val torque = torqueAt(rpm.coerceAtMost(redlineRpm))
-            val ratio = gearRatios[gearCount - 1] * finalDrive * driveEfficiency
-            val force = torque * ratio / wheelRadiusM
-            if (force <= resistanceN(speed)) return speed
+        // Highest speed in top gear where drive force still beats drag + rolling resistance.
+        // Sampling starts above walking pace because the engine is below idle there.
+        var best = 0f
+        var speed = 3f
+        val ratio = gearRatios.last() * finalDrive * driveEfficiency
+        while (speed < 160f) {
+            val rpm = engineRpmFor(speed, gearCount).coerceAtMost(redlineRpm)
+            val force = torqueAt(rpm) * ratio / wheelRadiusM
+            if (force > resistanceN(speed)) best = speed
             speed += 0.5f
         }
-        return 140f
+        return if (best > 0f) best else 160f
     }
 
     fun engineRpmFor(speedMs: Float, gear: Int): Float {
