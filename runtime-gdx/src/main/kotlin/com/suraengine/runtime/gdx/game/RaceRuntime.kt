@@ -19,6 +19,7 @@ import com.suraengine.core.vehicle.RaceState
 import com.suraengine.core.vehicle.TrackDefinitionReader
 import java.nio.file.Path
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -239,7 +240,8 @@ class RaceRuntime {
                 event.message == "GO!" -> statusLine = "GO! • ${race.mode.label} • ${race.mode.laps} LAPS"
                 event.message.startsWith("NEW BEST LAP") -> statusLine = event.message
                 event.message.startsWith("LAP ") -> statusLine = "${event.message} • P${race.standingsPosition}"
-                event.message.startsWith("RACE COMPLETE") -> statusLine = "${event.message} • ${race.totalTimeText()}"
+                event.message.startsWith("RACE COMPLETE") ->
+                    statusLine = "${event.message} • ${RaceSession.formatTime(race.totalTimeMs)}"
                 event.message == "WRONG WAY" -> statusLine = "WRONG WAY — TURN AROUND"
                 else -> statusLine = event.message
             }
@@ -273,8 +275,8 @@ class RaceRuntime {
         // Camera trails the car's heading, but leans toward the direction of travel while drifting.
         val velocityHeading = if (abs(speed) > 3f) {
             Math.atan2(
-                -dynamics.forward().x * speed - dynamics.right().x * dynamics.lateralSpeed,
-                -dynamics.forward().z * speed - dynamics.right().z * dynamics.lateralSpeed,
+                (-dynamics.forward().x * speed - dynamics.right().x * dynamics.lateralSpeed).toDouble(),
+                (-dynamics.forward().z * speed - dynamics.right().z * dynamics.lateralSpeed).toDouble(),
             ).toFloat()
         } else {
             dynamics.heading
