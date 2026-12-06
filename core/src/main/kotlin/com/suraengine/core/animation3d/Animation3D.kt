@@ -379,10 +379,11 @@ object RootMotion3D {
         val channel = clip.channels.firstOrNull {
             it.nodeName == rootNode && it.path == ChannelPath3D.TRANSLATION
         } ?: return Vec3.ZERO
+        // Clamp (never wrap) so displacement over a full looping clip stays meaningful.
         val a = FloatArray(3)
         val b = FloatArray(3)
-        channel.sample(clip.clampTime(fromSeconds), a)
-        channel.sample(clip.clampTime(toSeconds), b)
+        channel.sample(fromSeconds.coerceIn(0f, clip.durationSeconds), a)
+        channel.sample(toSeconds.coerceIn(0f, clip.durationSeconds), b)
         return Vec3(b[0] - a[0], 0f, b[2] - a[2])
     }
 
