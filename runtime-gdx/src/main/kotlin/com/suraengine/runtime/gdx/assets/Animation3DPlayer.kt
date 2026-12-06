@@ -60,12 +60,19 @@ class Animation3DPlayer(
     private val eventsThisFrame = mutableListOf<AnimationEvent3D>()
     private var lastPose = Pose3D()
 
+    /**
+     * Node lookup: normalised name plus the name with the importer's `_<index>` suffix removed
+     * (the GLB builder names nodes `Arm_L_Pivot_3`, clips reference `Arm_L_Pivot`).
+     */
     private val nodeByName: Map<String, Node> = buildMap {
         val nodes = instance.model.nodes
         for (i in 0 until nodes.size) {
             val node = nodes.get(i)
-            if (node.id != null) put(Skeleton3D.normalizeName(node.id), node)
-            if (node.name != null) put(Skeleton3D.normalizeName(node.name), node)
+            for (raw in listOfNotNull(node.id, node.name)) {
+                val normalized = Skeleton3D.normalizeName(raw)
+                putIfAbsent(normalized, node)
+                putIfAbsent(normalized.replace(Regex("\\s+\\d+$"), ""), node)
+            }
         }
     }
 
@@ -172,6 +179,9 @@ class Animation3DPlayer(
             } else {
                 (timeSeconds + step).coerceIn(0f, duration)
             }
+            // Root motion: accumulate the root bone's horizontal displacement between samples.
+            // Skipped across the loop wrap so a looping clip never teleports the object.
+            if (timeSeconds > from) accumulateRootMotion(clip, from, timeSeconds)
             val sampled = clip.sample(timeSeconds)
             eventsThisFrame += clip.eventsBetween(from, timeSeconds)
             sampled
@@ -187,6 +197,17 @@ class Animation3DPlayer(
             applyPose(pose)
         }
         lastPose = pose
+    }
+
+    private fun accumulateRootMotion(clip: AnimationClip3D, from: Float, to: Float) {
+        val normalized = Skeleton3D.normalizeName(rootMotionBone)
+        val bone = clip.channels.firstOrNull {
+            it.path == com.suraengine.core.animation3d.ChannelPath3D.TRANSLATION &&
+                Skeleton3D.normalizeName(it.nodeName) == normalized
+        }?.nodeName ?: return
+        val delta = RootMotion3D.delta(clip, bone, from, to)
+        pendingRootMotionX += delta.x
+        pendingRootMotionZ += delta.z
     }
 
     private fun applyPose(pose: Pose3D) {
