@@ -198,31 +198,28 @@ object DemoGlbFactory {
         return Triple(positions, normals, indices)
     }
 
+    /** Accumulates the GLB binary chunk; every added block becomes a glTF bufferView index. */
     private class BinaryBuilder {
         private val buffer = ByteBuffer.allocate(64 * 1024).order(ByteOrder.LITTLE_ENDIAN)
-        private val offsets = mutableMapOf<String, Int>()
-        private var counter = 0
+        private val offsets = ArrayList<Int>()
 
         val size: Int get() = buffer.position()
 
-        fun addFloats(values: FloatArray): String {
-            val key = "view${counter++}"
-            offsets[key] = buffer.position()
+        fun addFloats(values: FloatArray): Int {
             align(4)
-            offsets[key] = buffer.position()
+            offsets.add(buffer.position())
             values.forEach { buffer.putFloat(it) }
-            return key
+            return offsets.size - 1
         }
 
-        fun addShorts(values: ShortArray): String {
-            val key = "view${counter++}"
+        fun addShorts(values: ShortArray): Int {
             align(2)
-            offsets[key] = buffer.position()
+            offsets.add(buffer.position())
             values.forEach { buffer.putShort(it) }
-            return key
+            return offsets.size - 1
         }
 
-        fun offsetOf(key: String): Int = offsets[key] ?: 0
+        fun offsetOf(viewIndex: Int): Int = offsets.getOrElse(viewIndex) { 0 }
 
         fun toByteArray(): ByteArray {
             align(4)

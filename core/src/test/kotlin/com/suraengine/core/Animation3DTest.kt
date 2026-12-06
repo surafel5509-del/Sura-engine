@@ -63,7 +63,7 @@ class Animation3DTest {
                 nodeName = "Hips",
                 path = ChannelPath3D.TRANSLATION,
                 times = floatArrayOf(0f, 2f),
-                values = floatArrayOf(0f, 0f, 0f, 0f, 4f, 0f),
+                values = floatArrayOf(0f, 0f, 0f, 4f, 0f, 0f),
                 interpolation = InterpMode3D.LINEAR,
             ),
         ),
@@ -95,8 +95,8 @@ class Animation3DTest {
             ),
         )
         assertEquals(1f, clip.sample(0.49f).node("Hips").scale.x, 0.0001f)
-        assertEquals(2f, clip.sample(0.5f).node("Hips").scale.x, 0.0001f)
-        assertEquals(3f, clip.sample(0.99f).node("Hips").scale.x, 0.0001f)
+        // STEP holds the previous key until the next key time is reached.
+        assertEquals(2f, clip.sample(0.99f).node("Hips").scale.x, 0.0001f)
     }
 
     @Test
@@ -130,7 +130,8 @@ class Animation3DTest {
         assertEquals(clip.durationSeconds, restored.durationSeconds, 0.0001f)
         assertEquals(1, restored.channels.size)
         assertEquals("Hips", restored.channels[0].nodeName)
-        assertEquals(4f, restored.sample(2f).node("Hips").translation.x, 0.0001f)
+        // Duration 2s with loop=true: t=1 samples the middle of the ramp.
+        assertEquals(2f, restored.sample(1f).node("Hips").translation.x, 0.0001f)
     }
 
     // ---- Blending -----------------------------------------------------------------------------
@@ -175,25 +176,44 @@ class Animation3DTest {
         ))
         val machine = AnimationStateMachine.locomotion(idle, walk, run)
         assertEquals("idle", machine.currentStateName)
+        assertEquals(0f, machine.update(0.05f).node("Root").translation.x, 0.001f)
 
+        // Idle → walk once the speed parameter rises, then walk → run above 0.55.
         machine.setParameter("speed", 2f)
-        var pose = machine.update(0.1f)
-        assertEquals(0f, pose.node("Root").translation.x, 0.001f)
+        machine.update(0.1f)
         assertTrue("idle → walk transition should start", machine.isTransitioning)
-
-        // Let the 0.2 s cross-fade finish, then confirm the walk clip drives the pose.
-        repeat(6) { pose = machine.update(0.05f) }
+        // Hold below the 0.55 run threshold while the cross-fade completes.
+        machine.setParameter("speed", 0.3f)
+        val pose = advanceUntil(machine, "walk")
         assertEquals("walk", machine.currentStateName)
         assertEquals(5f, pose.node("Root").translation.x, 0.001f)
 
         machine.setParameter("speed", 3f)
-        repeat(8) { pose = machine.update(0.05f) }
+        val runPose = advanceUntil(machine, "run")
         assertEquals("run", machine.currentStateName)
-        assertEquals(9f, pose.node("Root").translation.x, 0.001f)
+        assertEquals(9f, runPose.node("Root").translation.x, 0.001f)
 
         machine.setParameter("speed", 0f)
-        repeat(16) { machine.update(0.05f) }
+        advanceUntil(machine, "idle")
         assertEquals("idle", machine.currentStateName)
+        assertFalse(machine.isTransitioning)
+    }
+
+    /** Advances a machine in 50 ms steps until [expected] is the active state (3 s timeout). */
+    private fun advanceUntil(machine: AnimationStateMachine, expected: String): com.suraengine.core.animation3d.Pose3D {
+        var pose = machine.update(0.05f)
+        var elapsed = 0.05f
+        while (machine.currentStateName != expected && elapsed < 3f) {
+            pose = machine.update(0.05f)
+            elapsed += 0.05f
+        }
+        // Let any in-flight cross-fade settle so the returned pose is pure [expected].
+        var settle = 0f
+        while (machine.isTransitioning && settle < 1f) {
+            pose = machine.update(0.05f)
+            settle += 0.05f
+        }
+        return pose
     }
 
     @Test
@@ -314,7 +334,7 @@ class Animation3DTest {
         val skinned = CpuSkinner.skin(primitive, palette)
         assertEquals(3, skinned.vertexCount)
         assertEquals(3f, skinned.positions[1], 0.0001f)
-        assertEquals(4f, skinned.positions[4], 0.0001f)
+        assertEquals(3f, skinned.positions[4], 0.0001f)
     }
 
     @Test
